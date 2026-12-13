@@ -12,8 +12,11 @@ const ANSWER_TTL = 60;   // cap on DNS answer TTLs, so dashboard changes reach t
 
 // App → domains. Blocking an app blocks all of these and their subdomains.
 const APPS = {
-  tiktok: ['tiktok.com', 'tiktokv.com', 'tiktokcdn.com', 'tiktokcdn-us.com', 'tiktokv.us', 'tiktokw.us', 'byteoversea.com', 'ibytedtos.com', 'ibyteimg.com', 'musical.ly', 'tik-tokapi.com', 'bytedapm.com', 'byteintlapi.com'],
-  youtube: ['youtube.com', 'youtu.be', 'googlevideo.com', 'ytimg.com', 'youtube-nocookie.com', 'youtubei.googleapis.com', 'youtubekids.com', 'yt.be'],
+  tiktok: ['tiktok.com', 'tiktokv.com', 'tiktokcdn.com', 'tiktokcdn-us.com', 'tiktokv.us', 'tiktokw.us', 'byteoversea.com', 'ibytedtos.com', 'ibyteimg.com', 'musical.ly', 'tik-tokapi.com', 'bytedapm.com', 'byteintlapi.com',
+    'tiktokv.eu', 'tiktokcdn-eu.com', 'tiktok.org', 'ttwstatic.com', 'isnssdk.com', 'sgsnssdk.com', 'snssdk.com', 'byteimg.com', 'muscdn.com',
+    'ttlivecdn.com', 'tiktokrow-cdn.com', 'bdurl.net', 'pstatp.com', 'bytecdn.cn', 'byted.org', 'tiktokd.org', 'tiktokd.net', 'tiktokv.com.edgesuite.net'],
+  youtube: ['youtube.com', 'youtu.be', 'googlevideo.com', 'ytimg.com', 'youtube-nocookie.com', 'youtubei.googleapis.com', 'youtube.googleapis.com', 'youtubekids.com', 'yt.be',
+    'yt3.ggpht.com', 'yt4.ggpht.com', 'youtube-ui.l.google.com', 'wide-youtube.l.google.com', 'youtube.l.google.com'],
   instagram: ['instagram.com', 'cdninstagram.com', 'ig.me', 'instagr.am'],
   facebook: ['facebook.com', 'fbcdn.net', 'facebook.net', 'fb.com', 'fb.me', 'fbsbx.com', 'messenger.com', 'm.me'],
   snapchat: ['snapchat.com', 'snap.com', 'sc-cdn.net', 'snapkit.co', 'sc-static.net', 'snap-dev.net', 'feelinsonice-hrd.appspot.com'],
@@ -48,7 +51,16 @@ export default {
 };
 
 // ---------- policy ----------
+const MEM = new Map();
 async function policy(token, ctx) {
+  const m = MEM.get(token);
+  if (m && m.until > Date.now()) return m.p;
+  const p = await policyFetch(token, ctx);
+  MEM.set(token, { p, until: Date.now() + (p.fail ? 15 : POLICY_TTL) * 1000 });
+  if (MEM.size > 5000) MEM.clear();
+  return p;
+}
+async function policyFetch(token, ctx) {
   const cache = caches.default, key = new Request('https://policy.local/' + token);
   const hit = await cache.match(key);
   if (hit) return hit.json();
@@ -82,10 +94,10 @@ async function doh(req, url, token, ctx) {
   const now = Date.now();
   const allow = Array.isArray(p.allow) ? p.allow : [];
   const off = p.off && (!p.offUntil || p.offUntil > now);
-  if (!p.gone && !under(host, ALWAYS) && !under(host, allow)) {
-    if (off) return answer(blocked(q, qi));
+  if (!p.gone && !under(host, allow)) {
     for (const a of (Array.isArray(p.apps) ? p.apps : [])) if (APPS[a] && under(host, APPS[a])) return answer(blocked(q, qi));
     for (const d of (Array.isArray(p.sites) ? p.sites : [])) if (under(host, [d])) return answer(blocked(q, qi));
+    if (off && !under(host, ALWAYS)) return answer(blocked(q, qi));
   }
   const up = under(host, allow) || under(host, ALWAYS) ? OPEN : FILTER;
   try {
