@@ -12,7 +12,7 @@ import {
   verifyPasswordResetCode, confirmPasswordReset,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, onSnapshot, query, orderBy, limit,
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, onSnapshot, query, orderBy, limit, where,
   serverTimestamp, runTransaction, writeBatch,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
@@ -639,6 +639,10 @@ function listen(uid) {
     guardAlerts();
     liveRender();
   }, (e) => toast(errMsg(e))));
+  unsubs.push(onSnapshot(query(collection(db, 'idns'), where('fid', '==', uid)), (s) => {
+    S.iphones = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.at || 0) - (b.at || 0));
+    if (S.modal === 'ios') render(); else liveRender();
+  }, () => {}));
 }
 let evUnsub = null;
 function listenEvents(on) {
@@ -714,7 +718,67 @@ async function saveAllow(list) {
   const uid = S.user.uid, b = writeBatch(db);
   b.set(doc(db, 'families', uid), { webAllow: list }, { merge: true });
   b.set(doc(db, 'families', uid, 'meta', 'lock'), { webAllow: list }, { merge: true });
+  (S.iphones || []).forEach((p) => b.update(doc(db, 'idns', p.id), { allow: list }));
   await b.commit();
+}
+
+// ---------- iPhone / iPad (Smart DNS) ----------
+// Each iPhone has a secret token: its profile points at DNS_HOST/q/<token>, and its rules live in idns/<token>.
+const DNS_HOST = 'https://perisaikids-dns.uruspay-sistem.workers.dev';
+const IOS_APPS = [['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['instagram', 'Instagram'], ['facebook', 'Facebook & Messenger'], ['snapchat', 'Snapchat'], ['x', 'X (Twitter)'], ['threads', 'Threads'],
+  ['roblox', 'Roblox'], ['mlbb', 'Mobile Legends'], ['freefire', 'Free Fire'], ['pubg', 'PUBG Mobile'], ['minecraft', 'Minecraft'], ['netflix', 'Netflix'], ['discord', 'Discord'], ['telegram', 'Telegram'], ['twitch', 'Twitch']];
+const iosName = (k) => (IOS_APPS.find((a) => a[0] === k) || [k, k])[1];
+const iosOff = (p) => p.off && (!p.offUntil || p.offUntil > Date.now());
+const iosUrl = (t) => `${DNS_HOST}/p/${t}`;
+function newToken() { const a = crypto.getRandomValues(new Uint8Array(20)); return [...a].map((n) => 'abcdefghijklmnopqrstuvwxyz0123456789'[n % 36]).join(''); }
+function iosCard(p) {
+  const off = iosOff(p), apps = p.apps || [];
+  const line = off ? `<span class="pill bad">🚫 Internet OFF${p.offUntil ? ' hingga ' + jam(p.offUntil) : ''}</span>`
+    : apps.length ? `<span class="pill" style="background:#FEF3C7;color:#78350F">Disekat: ${esc(apps.map(iosName).join(', '))}</span>`
+    : '<span class="pill" style="background:#DCFCE7;color:#166534">● Penapis web aktif</span>';
+  return `<div class="fl-card" style="padding:14px 16px;gap:10px"><div style="display:flex;align-items:center;gap:12px">
+      <span style="width:42px;height:42px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:22px">📱</span>
+      <div class="grow" style="min-width:0"><b style="font-size:16px;color:#1E1B4B">${esc(p.name || 'iPhone')}</b><div style="font-size:12.5px;color:#64748B">iPhone / iPad</div></div>
+      <button class="cta" style="width:auto;height:40px;padding:0 16px;font-size:14px" data-ios="${p.id}">Kawal</button></div>
+    <div>${line}</div></div>`;
+}
+let qrLib = null;
+function loadQr() { return qrLib || (qrLib = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = () => ok(window.qrcode); s.onerror = no; document.head.appendChild(s); })); }
+function drawQr(text) {
+  loadQr().then((qrcode) => { const q = qrcode(0, 'M'); q.addData(text); q.make(); const e = document.getElementById('iosqr'); if (e) e.innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); }).catch(() => {});
+}
+function iosProfileBox(t) {
+  setTimeout(() => drawQr(iosUrl(t)), 0);
+  return `<div style="display:flex;flex-direction:column;gap:10px;align-items:center">
+    <div id="iosqr" style="width:190px;height:190px;background:#fff;border-radius:14px;padding:4px"></div>
+    <span style="font-size:13px;color:#475569;text-align:center;line-height:1.5">Imbas QR ini dengan <b>kamera iPhone anak</b>, atau jika anda sedang guna iPhone anak, tekan butang di bawah.</span>
+    <a class="cta" href="${iosUrl(t)}" style="display:flex;align-items:center;justify-content:center;text-decoration:none;background:#EEF2FF;color:#3730A3;font-size:15px">Pasang profil di iPhone ini</a></div>
+    <ol style="margin:0;padding-left:20px;color:#334155;font-size:14px;line-height:1.7">
+      <li>Buka dalam <b>Safari</b>, tekan <b>Allow</b>.</li>
+      <li><b>Settings › Profile Downloaded › Install</b>, masukkan kod laluan iPhone.</li>
+      <li>Jika ada profil PerisaiKids lama, buang dulu: <b>Settings › General › VPN &amp; Device Management</b>.</li>
+      <li>Supaya anak tak buang profil: <b>Screen Time › Content &amp; Privacy Restrictions</b>, set <b>Passcode Changes</b> dan <b>Account Changes</b> kepada <b>Don't Allow</b>, dengan kod Screen Time yang anak tak tahu.</li>
+    </ol>`;
+}
+function iosView() {
+  const p = (S.iphones || []).find((x) => x.id === S.ios); if (!p) return '<h2>iPhone tidak dijumpai</h2>';
+  const apps = p.apps || [], off = iosOff(p);
+  if (S.iosShowQr) return `<h2>Profil · ${esc(p.name)}</h2>${iosProfileBox(p.id)}<button class="link" data-iosqr="0">‹ Kembali</button>`;
+  return `<h2>${esc(p.name)}</h2>
+    <div class="card" style="gap:10px;margin:0"><b style="font-size:15px">Internet</b>
+      ${off ? `<div class="info" style="background:#FEE2E2;color:#991B1B;border:0">🚫 Internet OFF${p.offUntil ? ' hingga ' + jam(p.offUntil) : ' sehingga dihidupkan'}. WhatsApp dan panggilan tetap boleh.</div><button class="cta" data-iosnet="on">Hidupkan internet</button>`
+      : `<span style="font-size:13px;color:#475569">Matikan internet (kecuali WhatsApp dan perkhidmatan Apple):</span>
+        <div class="kids" style="flex-wrap:wrap">${[[30, '30 minit'], [60, '1 jam'], [120, '2 jam'], [0, 'Sehingga dihidupkan']].map(([m, l]) => `<button data-iosnet="${m}">${l}</button>`).join('')}</div>`}
+    </div>
+    <div class="card" style="gap:8px;margin:0"><b style="font-size:15px">Sekat app</b><span style="font-size:13px;color:#475569">Tekan untuk sekat atau benarkan. Berkuat kuasa dalam 1 hingga 3 minit.</span>
+      <div class="kids" style="flex-wrap:wrap">${IOS_APPS.map(([k, l]) => { const on = apps.includes(k); return `<button aria-pressed="${on}" data-iosapp="${k}" style="${on ? 'background:#FEE2E2;color:#991B1B;border-color:#FCA5A5' : ''}">${on ? '🚫 ' : ''}${l}</button>`; }).join('')}</div>
+    </div>
+    <div class="info" style="font-size:13px;line-height:1.5">Laman tidak sesuai untuk kanak-kanak sentiasa ditapis. Had masa dan kunci skrin iPhone: guna <b>Screen Time</b> Apple.</div>
+    <button class="cta" style="background:#EEF2FF;color:#3730A3" data-iosqr="1">QR profil (pasang semula)</button>
+    <button class="link" style="color:#B91C1C" data-iosdel="${S.iosDelAsk ? 'yes' : 'ask'}">${S.iosDelAsk ? 'Tekan sekali lagi untuk buang iPhone ini' : 'Buang iPhone ini dari dashboard'}</button>`;
+}
+async function iosSave(fields, msg) {
+  try { await updateDoc(doc(db, 'idns', S.ios), fields); if (msg) toast(msg); } catch (e) { toast(errMsg(e)); }
 }
 
 // Family PIN card: digits in tiles, and when it changes by itself a progress bar to the next change.
@@ -872,9 +936,10 @@ function home() {
       return `<div class="fl-card s-${k}">${stateChip(d)}${usageCard(d)}${deviceBox(d, true)}
         ${extra ? `<div style="padding:0 4px">${extra}</div>` : ''}</div>`;
     }).join('')}
+    ${(S.iphones || []).map(iosCard).join('')}
     <button class="add" data-modal="invite">+ Tambah telefon</button>
     <button class="add" data-modal="pc">+ Tambah PC Windows</button>
-    <a class="add" href="/iphone/" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none">+ iPhone / iPad (penapis web)</a>
+    <button class="add" data-modal="iphone">+ Tambah iPhone / iPad</button>
     <div style="height:70px"></div>
   </div>
   ${ds.length > 1 ? `<button class="fab" data-modal="all">${ico('bolt', '#FBBF24', 20)}Semua telefon</button>` : ''}`;
@@ -1269,6 +1334,12 @@ function modalView() {
       ${weekEditor('wk')}
       <button class="cta stick" data-wdone>Simpan &amp; hantar ke telefon</button>`; }
   if (m === 'sched' && S.sd?.edit) inner = schedEditor();
+  if (m === 'iphone') inner = S.iosNew ? `<h2>Pasang di ${esc(S.iosNew.name)}</h2>${iosProfileBox(S.iosNew.id)}<button class="cta" data-close>Siap</button>`
+    : `<h2>Tambah iPhone / iPad</h2>
+    <p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Kawal iPhone atau iPad anak dari dashboard ini: sekat app seperti TikTok, YouTube dan Roblox, matikan internet, dan tapis laman tidak sesuai untuk kanak-kanak. Tiada app perlu dipasang, hanya satu profil.</p>
+    <form id="iosform" style="display:flex;flex-direction:column;gap:10px"><input id="iosname" placeholder="Nama, contoh: iPhone Aisyah" maxlength="40" autocomplete="off" required>
+    <button class="cta" type="submit">Seterusnya</button></form>`;
+  if (m === 'ios') inner = iosView();
   if (m === 'pc') inner = `<h2>Pasang di PC Windows</h2>
     <p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Kawal PC Windows 10/11 anak dari dashboard ini: kunci PC, sekat Chrome dan program lain, jadual waktu tidur, had masa dan penapis laman dewasa.</p>
     <ol style="margin:0;padding-left:20px;color:#334155;font-size:14px;line-height:1.7">
@@ -1465,6 +1536,12 @@ document.addEventListener('submit', async (e) => {
   try {
     if (id === 'authform') return submitAuth();
     if (id === 'resetform') return submitReset();
+    if (id === 'iosform') {
+      const name = $('#iosname').value.trim().slice(0, 40); if (!name) return;
+      const t = newToken();
+      await setDoc(doc(db, 'idns', t), { fid: S.user.uid, name, apps: [], off: false, offUntil: 0, allow: S.family?.webAllow || [], at: Date.now() });
+      S.iosNew = { id: t, name }; render(); return;
+    }
     if (id === 'pinform') {
       const v = $('#np').value.trim();
       if (!/^\d{4,6}$/.test(v)) return toast('PIN mesti 4 hingga 6 nombor');
@@ -1529,7 +1606,21 @@ document.addEventListener('click', async (e) => {
   if (!b) return;
   if (b.matches('.modal') && e.target !== b) return;
   const d = b.dataset;
-  if ('close' in d) { S.modal = null; return render(); }
+  if ('close' in d) { S.modal = null; S.iosNew = null; return render(); }
+  if (d.modal === 'iphone') S.iosNew = null;
+  if (d.ios) { S.ios = d.ios; S.iosShowQr = false; S.iosDelAsk = false; S.modal = 'ios'; return render(); }
+  if (d.iosqr) { S.iosShowQr = d.iosqr === '1'; return render(); }
+  if (d.iosapp && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
+    const on = !(p.apps || []).includes(d.iosapp), apps = on ? [...(p.apps || []), d.iosapp] : (p.apps || []).filter((k) => k !== d.iosapp);
+    p.apps = apps; render(); return iosSave({ apps }, `✓ ${iosName(d.iosapp)} ${on ? 'disekat' : 'dibenarkan'} di ${p.name}`); }
+  if (d.iosnet && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
+    if (d.iosnet === 'on') { p.off = false; p.offUntil = 0; render(); return iosSave({ off: false, offUntil: 0 }, `✓ Internet ${p.name} dihidupkan`); }
+    const m = +d.iosnet, until = m ? Date.now() + m * 60000 : 0; p.off = true; p.offUntil = until; render();
+    return iosSave({ off: true, offUntil: until }, `✓ Internet ${p.name} dimatikan${m ? ' hingga ' + jam(until) : ''}`); }
+  if (d.iosdel && S.ios) { if (d.iosdel === 'ask') { S.iosDelAsk = true; return render(); }
+    const t = S.ios; S.modal = null; S.ios = null; render();
+    try { await deleteDoc(doc(db, 'idns', t)); toast('✓ iPhone dibuang. Buang juga profil di iPhone itu (Settings › General › VPN & Device Management).'); } catch (e) { toast(errMsg(e)); }
+    return; }
   if (d.auth) { S.authMode = d.auth; S.authErr = ''; return render(); }
   if ('endreset' in d) { S.reset = null; history.replaceState(null, '', location.pathname); return render(); }
   if (d.tab) { S.tab = d.tab; if (d.tab !== 'kid') S.kid = d.tab === 'home' ? null : S.kid; window.scrollTo(0, 0); return render(); }
