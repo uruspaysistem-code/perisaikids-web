@@ -699,6 +699,24 @@ const rotLeftMin = (every) => { const p = every * 60000; return Math.ceil((p - (
 const rotLabel = (m) => (m < 60 ? `${m} minit` : m % 60 === 0 ? `${m / 60} jam` : `${Math.floor(m / 60)} jam ${m % 60} minit`);
 const ROT_MORE = [15, 45, 90, 180, 240, 360, 480, 720, 1440];
 const hhmm = (t) => new Date(t).toLocaleTimeString('ms-MY', { hour: 'numeric', minute: '2-digit' });
+// Sites allowed past the family web filter, for every phone (phones read it from meta/lock).
+const ALLOW_BUILTIN = ['wasap.my', 'wa.me', 'whatsapp.com'];
+const cleanHost = (v) => String(v || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[/?#:\s]/)[0];
+function allowCard() {
+  const list = S.family?.webAllow || [];
+  return `<div class="card" style="gap:10px"><b style="font-size:15px;color:#1E1B4B">Laman web dibenarkan</b>
+    <p class="pinc-sub" style="margin:0">Laman yang tersekat oleh penapis tapi selamat (contohnya laman sekolah atau link kerja). Dibenarkan di semua telefon anak.</p>
+    <div class="allow-list">${ALLOW_BUILTIN.map((d) => `<span class="allow-chip fixed">${d}</span>`).join('')}${list.map((d) => `<span class="allow-chip">${esc(d)}<button aria-label="Buang ${esc(d)}" data-unallow="${esc(d)}">✕</button></span>`).join('')}</div>
+    <form id="allowform" class="allow-add"><input id="allowin" placeholder="contoh: sekolahku.edu.my" autocomplete="off" autocapitalize="none" inputmode="url"><button class="cta" type="submit">Tambah</button></form>
+    <span style="font-size:12px;color:#94A3B8">Perlu PerisaiKids v1.0.96 ke atas di telefon anak.</span></div>`;
+}
+async function saveAllow(list) {
+  const uid = S.user.uid, b = writeBatch(db);
+  b.set(doc(db, 'families', uid), { webAllow: list }, { merge: true });
+  b.set(doc(db, 'families', uid, 'meta', 'lock'), { webAllow: list }, { merge: true });
+  await b.commit();
+}
+
 // Family PIN card: digits in tiles, and when it changes by itself a progress bar to the next change.
 function pinCard(pin, rot) {
   const shown = rot ? S.rotPin : pin;
@@ -1205,6 +1223,7 @@ function acc() {
   <div class="body">
     ${acct().status === 'trial' ? premiumCard(false) : acct().status === 'approved' ? `<div class="card" style="flex-direction:row;align-items:center;gap:12px"><span class="prem-tag" style="background:#15803D;color:#fff">AKTIF</span><div class="grow"><b>Langganan tahunan</b><div style="font-size:13px;color:#64748B">${acct().end ? 'Aktif hingga ' + new Date(acct().end).toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Akses penuh'}</div></div>${acct().end ? '<button class="link" style="padding:0" data-modal="pay">Perbaharui</button>' : ''}</div>` : ''}
     ${pinCard(pin, rot)}
+    ${allowCard()}
     <div class="card" style="gap:10px"><b style="font-size:16px">Hujung minggu keluarga</b>
       <span style="font-size:13px;line-height:1.5;color:#475569">Digunakan untuk had masa <b>Sekolah &amp; cuti</b> semua telefon.</span>
       <div class="wk-we" style="padding:0;border:0;background:none;justify-content:flex-start"><div>${[['ss', 'Sabtu & Ahad'], ['js', 'Jumaat & Sabtu']].map(([k, l]) => `<button aria-pressed="${famWe() === k}" data-famwe="${k}">${l}</button>`).join('')}</div></div>
@@ -1450,6 +1469,13 @@ document.addEventListener('submit', async (e) => {
       if (!/^\d{4,6}$/.test(v)) return toast('PIN mesti 4 hingga 6 nombor');
       await setFamilyPin(v); S.tab = S.kid ? 'kid' : 'home'; render(); toast('PIN keluarga disimpan dan dihantar ke semua telefon');
     }
+    if (id === 'allowform') {
+      const h = cleanHost($('#allowin').value);
+      if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h)) return toast('Masukkan alamat laman yang betul, contoh: sekolahku.edu.my');
+      const list = [...new Set([...(S.family?.webAllow || []), h])].slice(0, 50);
+      await saveAllow(list); render();
+      return toast(`${h} dibenarkan di semua telefon`);
+    }
     if (id === 'inviteform') {
       const inv = { ...(S.family?.invites || {}) };
       for (const k of Object.keys(inv)) if ((inv[k].exp || 0) < Date.now()) delete inv[k];
@@ -1671,6 +1697,10 @@ document.addEventListener('click', async (e) => {
   if ('install' in d) {
     if (installEvt) { installEvt.prompt(); const c = await installEvt.userChoice.catch(() => null); installEvt = null; if (c?.outcome !== 'accepted') render(); return; }
     S.modal = 'ios-install'; return render();
+  }
+  if (d.unallow) {
+    await saveAllow((S.family?.webAllow || []).filter((x) => x !== d.unallow)); render();
+    return toast(`${d.unallow} dibuang dari senarai`);
   }
   if ('installno' in d) { try { localStorage.setItem('pk_app_done', '1'); } catch {} return render(); }
   if ('paid' in d) {

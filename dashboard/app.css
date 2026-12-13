@@ -4,6 +4,13 @@
 .inst b{display:block;font-size:14.5px;color:#1E1B4B}
 .inst span{display:block;font-size:12.5px;color:#64748B;line-height:1.45;margin-top:2px}
 .inst-act{display:flex;flex-direction:column;align-items:center;gap:2px}
+.allow-list{display:flex;flex-wrap:wrap;gap:6px}
+.allow-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:999px;background:#EEF2FF;color:#3730A3;font-size:13px;font-weight:700}
+.allow-chip.fixed{padding:6px 12px;background:#F1F5F9;color:#475569}
+.allow-chip button{width:22px;height:22px;border-radius:11px;border:0;background:#fff;color:#64748B;font-size:11px;line-height:1}
+.allow-add{display:flex;gap:8px}
+.allow-add input{flex:1;min-width:0;height:44px;border:1.5px solid #E2E8F0;border-radius:12px;padding:0 12px;font:500 15px Inter,sans-serif}
+.allow-add .cta{width:auto;min-height:44px;padding:0 16px}
 #instsheet{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center}
 #instsheet .is-back{position:absolute;inset:0;background:rgba(15,23,42,.45);animation:isfade .2s ease}
 #instsheet .is-card{position:relative;width:100%;max-width:520px;background:#fff;border-radius:24px 24px 0 0;padding:26px 22px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;animation:isup .25s ease}
