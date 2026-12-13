@@ -874,6 +874,7 @@ function home() {
     }).join('')}
     <button class="add" data-modal="invite">+ Tambah telefon</button>
     <button class="add" data-modal="pc">+ Tambah PC Windows</button>
+    <a class="add" href="/iphone/" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none">+ iPhone / iPad (penapis web)</a>
     <div style="height:70px"></div>
   </div>
   ${ds.length > 1 ? `<button class="fab" data-modal="all">${ico('bolt', '#FBBF24', 20)}Semua telefon</button>` : ''}`;
