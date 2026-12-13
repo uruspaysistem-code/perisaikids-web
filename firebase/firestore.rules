@@ -70,6 +70,17 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/families/$(request.resource.data.f)/devices/$(request.auth.uid));
       allow delete: if isAdmin();
     }
+    // iPhone/iPad Smart DNS: one doc per iPhone, keyed by a secret 20-character token.
+    // The DNS server reads it by token without signing in; only the owning parent lists or changes it.
+    match /idns/{t} {
+      allow get: if true;
+      allow list: if signedIn() && !isAnon() && resource.data.fid == request.auth.uid;
+      allow create: if signedIn() && !isAnon() && t.size() >= 16
+        && request.resource.data.fid == request.auth.uid && active(request.auth.uid);
+      allow update: if signedIn() && !isAnon() && resource.data.fid == request.auth.uid
+        && request.resource.data.fid == resource.data.fid && active(request.auth.uid);
+      allow delete: if signedIn() && !isAnon() && resource.data.fid == request.auth.uid;
+    }
     match /config/{doc} {
       allow read: if true;
       allow write: if isAdmin();
