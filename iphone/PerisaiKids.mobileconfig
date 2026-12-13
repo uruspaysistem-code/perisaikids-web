@@ -2,61 +2,52 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>PayloadContent</key>
-  <array>
-    <dict>
-      <key>DNSSettings</key>
-      <dict>
-        <key>DNSProtocol</key>
-        <string>HTTPS</string>
-        <key>ServerURL</key>
-        <string>https://doh.cleanbrowsing.org/doh/adult-filter/</string>
-        <key>ServerAddresses</key>
-        <array>
-          <string>185.228.168.10</string>
-          <string>185.228.169.11</string>
-          <string>2a0d:2a00:1::1</string>
-          <string>2a0d:2a00:2::1</string>
-        </array>
-      </dict>
-      <key>OnDemandRules</key>
-      <array>
-        <dict>
-          <key>Action</key>
-          <string>Connect</string>
-        </dict>
-      </array>
-      <key>ProhibitDisablement</key>
-      <true/>
-      <key>PayloadDisplayName</key>
-      <string>Penapis web PerisaiKids</string>
-      <key>PayloadDescription</key>
-      <string>Menapis laman yang tidak sesuai untuk kanak-kanak di Wi-Fi dan data mudah alih.</string>
-      <key>PayloadIdentifier</key>
-      <string>my.ktlabs.perisaikids.dns.filter</string>
-      <key>PayloadType</key>
-      <string>com.apple.dnsSettings.managed</string>
-      <key>PayloadUUID</key>
-      <string>E48EBCF0-8260-412E-93C6-9EC71B9BEB2B</string>
-      <key>PayloadVersion</key>
-      <integer>1</integer>
-    </dict>
-  </array>
-  <key>PayloadDisplayName</key>
-  <string>PerisaiKids – Penapis Web</string>
-  <key>PayloadDescription</key>
-  <string>Profil PerisaiKids menapis laman yang tidak sesuai untuk kanak-kanak di seluruh iPhone/iPad (Safari, app dan browser lain). Untuk membuang: Settings › General › VPN &amp; Device Management.</string>
-  <key>PayloadOrganization</key>
-  <string>KT Labs · PerisaiKids</string>
-  <key>PayloadIdentifier</key>
-  <string>my.ktlabs.perisaikids.dns</string>
-  <key>PayloadType</key>
-  <string>Configuration</string>
-  <key>PayloadUUID</key>
-  <string>CFF8949E-AA90-4BAE-AB94-34F14636153A</string>
-  <key>PayloadVersion</key>
-  <integer>1</integer>
-  <key>PayloadRemovalDisallowed</key>
-  <false/>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>DNSSettings</key>
+			<dict>
+				<key>DNSProtocol</key>
+				<string>HTTPS</string>
+				<key>ServerAddresses</key>
+				<array>
+					<string>185.228.168.10</string>
+					<string>185.228.169.11</string>
+					<string>2a0d:2a00:1::1</string>
+					<string>2a0d:2a00:2::1</string>
+				</array>
+				<key>ServerURL</key>
+				<string>https://doh.cleanbrowsing.org/doh/adult-filter/</string>
+			</dict>
+			<key>PayloadDescription</key>
+			<string>Menapis laman yang tidak sesuai untuk kanak-kanak di Wi-Fi dan data mudah alih.</string>
+			<key>PayloadDisplayName</key>
+			<string>Penapis web PerisaiKids</string>
+			<key>PayloadIdentifier</key>
+			<string>my.ktlabs.perisaikids.dns.filter</string>
+			<key>PayloadType</key>
+			<string>com.apple.dnsSettings.managed</string>
+			<key>PayloadUUID</key>
+			<string>E48EBCF0-8260-412E-93C6-9EC71B9BEB2B</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Profil PerisaiKids menapis laman yang tidak sesuai untuk kanak-kanak di seluruh iPhone/iPad (Safari, app dan browser lain). Untuk membuang: Settings › General › VPN &amp; Device Management.</string>
+	<key>PayloadDisplayName</key>
+	<string>PerisaiKids – Penapis Web</string>
+	<key>PayloadIdentifier</key>
+	<string>my.ktlabs.perisaikids.dns</string>
+	<key>PayloadOrganization</key>
+	<string>KT Labs · PerisaiKids</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>CFF8949E-AA90-4BAE-AB94-34F14636153A</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
 </dict>
 </plist>
