@@ -942,7 +942,7 @@ function home() {
     <button class="add" data-modal="iphone">+ Tambah iPhone / iPad</button>
     <div style="height:70px"></div>
   </div>
-  ${ds.length > 1 ? `<button class="fab" data-modal="all">${ico('bolt', '#FBBF24', 20)}Semua telefon</button>` : ''}`;
+  ${ds.length > 1 ? `<button class="fab" data-modal="all">${ico('bolt', '#FBBF24', 20)}Semua peranti</button>` : ''}`;
 }
 
 function kid() {
@@ -1417,7 +1417,7 @@ function modalView() {
   if (m === 'all') { const sel = selected(), ds = S.devices, off = sel.length ? '' : ' disabled';
     const mode = (attr, icon, color, bg, title, sub) => `<button class="am-mode" ${attr}${off}><span class="am-mi" style="background:${bg}">${ico(icon, color, 22)}</span><b>${title}</b><small>${sub}</small></button>`;
     const row = (attr, icon, color, title, sub) => `<button class="li" ${attr}${off}><span class="fl-ic" style="background:${color}14">${ico(icon, color, 20)}</span><span class="t"><b>${title}</b><span>${sub}</span></span>${ico('chev', '#94A3B8', 18)}</button>`;
-    inner = `<h2>Semua telefon</h2>
+    inner = `<h2>Semua peranti</h2>
     <div class="card" style="gap:10px;padding:14px;background:#F8FAFC;box-shadow:none;border:1px solid #EEF0F6">
       <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">${sel.length} daripada ${ds.length} telefon dipilih</b><button class="link" style="min-height:32px;font-size:13px;padding:0" data-selall>${sel.length === ds.length ? 'Kosongkan' : 'Pilih semua'}</button></div>
       <div class="sch-chips">${ds.map((x) => `<button aria-pressed="${sel.includes(x)}" data-sel="${x.id}">${sel.includes(x) ? '✓ ' : ''}${esc(x.name)}</button>`).join('')}</div></div>
