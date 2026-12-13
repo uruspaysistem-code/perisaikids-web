@@ -14,7 +14,9 @@ const ANSWER_TTL = 60;   // cap on DNS answer TTLs, so dashboard changes reach t
 const APPS = {
   tiktok: ['tiktok.com', 'tiktokv.com', 'tiktokcdn.com', 'tiktokcdn-us.com', 'tiktokv.us', 'tiktokw.us', 'byteoversea.com', 'ibytedtos.com', 'ibyteimg.com', 'musical.ly', 'tik-tokapi.com', 'bytedapm.com', 'byteintlapi.com',
     'tiktokv.eu', 'tiktokcdn-eu.com', 'tiktok.org', 'ttwstatic.com', 'isnssdk.com', 'sgsnssdk.com', 'snssdk.com', 'byteimg.com', 'muscdn.com',
-    'ttlivecdn.com', 'tiktokrow-cdn.com', 'bdurl.net', 'pstatp.com', 'bytecdn.cn', 'byted.org', 'tiktokd.org', 'tiktokd.net', 'tiktokv.com.edgesuite.net'],
+    'ttlivecdn.com', 'tiktokrow-cdn.com', 'bdurl.net', 'pstatp.com', 'bytecdn.cn', 'byted.org', 'tiktokd.org', 'tiktokd.net', 'tiktokv.com.edgesuite.net',
+    'tiktokcdn-in.com', 'tiktok-cdn.com', 'tiktokcdn.net', 'bytefcdn-oversea.com', 'bytefcdn-ttpeu.com', 'bytegecko.com', 'bytednsdoc.com',
+    'byteoversea.net', 'ttdns2.com', 'tiktokglobalshop.com', 'tiktokshop.com', 'zijieapi.com', 'bytedance.com', 'tiktokvbak.com', 'capcut.com'],
   youtube: ['youtube.com', 'youtu.be', 'googlevideo.com', 'ytimg.com', 'youtube-nocookie.com', 'youtubei.googleapis.com', 'youtube.googleapis.com', 'youtubekids.com', 'yt.be',
     'yt3.ggpht.com', 'yt4.ggpht.com', 'youtube-ui.l.google.com', 'wide-youtube.l.google.com', 'youtube.l.google.com'],
   instagram: ['instagram.com', 'cdninstagram.com', 'ig.me', 'instagr.am'],
@@ -91,6 +93,7 @@ async function doh(req, url, token, ctx) {
   if (!qi) return new Response('bad query', { status: 400 });
   const host = qi.name.toLowerCase().replace(/\.$/, '');
   const p = await policy(token, ctx);
+  console.log('Q ' + host);
   const now = Date.now();
   const allow = Array.isArray(p.allow) ? p.allow : [];
   const off = p.off && (!p.offUntil || p.offUntil > now);
