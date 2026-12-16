@@ -1,7 +1,7 @@
 {
   "name": "PerisaiKids Ibu Bapa – Dashboard",
   "short_name": "PK Ibu Bapa",
-  "description": "Kawal peranti anak dari mana-mana: kunci, had masa skrin, jadual dan penapis web.",
+  "description": "Kawal telefon anak dari mana-mana: kunci, had masa skrin, jadual dan penapis web.",
   "id": "/dashboard/",
   "start_url": "/dashboard/?src=app",
   "scope": "/dashboard/",

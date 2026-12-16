@@ -153,10 +153,10 @@ const MISSING_SHORT = { usage: 'Akses penggunaan', accessibility: 'Kebolehcapaia
 const missingShort = (st) => { const m = (st.missing || []).filter((k) => k !== 'accessibility').map((k) => MISSING_SHORT[k] || MISSING[k] || k); return m.length ? 'Belum ON: ' + m.join(', ') : 'Tidak lengkap'; };
 function missingText(st) {
   const m = (st.missing || []).map((k) => MISSING[k] || k);
-  return m.length ? 'Belum ON: ' + m.join(', ') + '. Buka PerisaiKids di peranti anak dan tekan item yang merah.' : 'Ada kebenaran yang dimatikan pada peranti anak';
+  return m.length ? 'Belum ON: ' + m.join(', ') + '. Buka PerisaiKids di telefon anak dan tekan item yang merah.' : 'Ada kebenaran yang dimatikan pada telefon anak';
 }
 function seenText(ms) {
-  if (!ms) return 'Belum bersambung · buka PerisaiKids di peranti anak (perlu internet)';
+  if (!ms) return 'Belum bersambung · buka PerisaiKids di telefon anak (perlu internet)';
   const m = Math.round((Date.now() - ms) / 60000);
   if (m < 2) return 'Dilihat sekarang';
   if (m < 60) return `Dilihat ${m} min lalu`;
@@ -172,7 +172,7 @@ function guardAlerts() {
     const off = guardOff(d), was = guardSeen[d.id];
     guardSeen[d.id] = off;
     if (off && was === false) {
-      const t = `⚠️ ${d.name || 'Peranti anak'}: perlindungan dimatikan. Buka PerisaiKids di peranti anak untuk hidupkan semula.`;
+      const t = `⚠️ ${d.name || 'Telefon anak'}: perlindungan dimatikan. Buka PerisaiKids di telefon anak untuk hidupkan semula.`;
       toast(t);
       try { if (window.Notification && Notification.permission === 'granted') new Notification('PerisaiKids', { body: t }); } catch (e) {}
     }
@@ -235,8 +235,8 @@ const DAY = 86400000;
 const ADMIN_WA = '60149645969'; // Mr Khairi
 const ADMIN_MAIL = 'uruspay.sistem@gmail.com';
 // Price and benefits: edited by the admin (config/public), with sensible defaults.
-const PRICE_DEF = { price: 30, oldPrice: 0, tagline: 'Langganan tahunan · peranti anak tanpa had',
-  benefits: ['Peranti anak tanpa had', 'Penapis web keluarga (Wi-Fi & data)', 'Kunci & buka peranti dari jauh', 'Had masa skrin & jadual', 'Kawal internet peranti anak', 'Lihat app yang sedang dibuka (live)', 'Kemas kini percuma', 'Sokongan terus melalui WhatsApp'] };
+const PRICE_DEF = { price: 30, oldPrice: 0, tagline: 'Langganan tahunan · telefon anak tanpa had',
+  benefits: ['Telefon anak tanpa had', 'Penapis web keluarga (Wi-Fi & data)', 'Kunci & buka telefon dari jauh', 'Had masa skrin & jadual', 'Kawal internet telefon anak', 'Lihat app yang sedang dibuka (live)', 'Kemas kini percuma', 'Sokongan terus melalui WhatsApp'] };
 const price = () => ({ ...PRICE_DEF, ...(S.price?.yearly ? S.price : {}) });
 const YEAR = 365 * 86400000;
 // Paid until: one year from approvedAt (renewing moves approvedAt). Accounts approved before approvals existed: no end.
@@ -264,7 +264,7 @@ function welcomePayView() {
     <div class="card" style="align-items:center;text-align:center;gap:6px;background:linear-gradient(160deg,#EEF2FF,#fff)">
       <div style="width:56px;height:56px;border-radius:28px;background:#DCFCE7;display:flex;align-items:center;justify-content:center;font-size:28px">✓</div>
       <b style="font-size:20px;color:#1E1B4B">Pendaftaran berjaya</b>
-      <span style="font-size:14px;color:#475569;line-height:1.5">Akaun anda dalam <b>percubaan percuma 7 hari</b>. Langgan sekarang untuk teruskan selepas tempoh percubaan: <b>RM${esc(P.price)} setahun</b>, peranti anak tanpa had.</span>
+      <span style="font-size:14px;color:#475569;line-height:1.5">Akaun anda dalam <b>percubaan percuma 7 hari</b>. Langgan sekarang untuk teruskan selepas tempoh percubaan: <b>RM${esc(P.price)} setahun</b>, telefon anak tanpa had.</span>
     </div>
     <div class="card">${payCard()}</div>
     <button class="cta" style="background:#fff;color:#4338CA;border:1.5px solid #C7D2FE" data-welcomedone>${S.family?.payClaimAt ? 'Teruskan ke dashboard' : 'Nanti dulu, cuba percuma 7 hari'}</button>
@@ -277,7 +277,7 @@ function notifyPaid() {
     fetch('https://formsubmit.co/ajax/66f564d6991d1d5837d2093ff74e88eb', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ _subject: `PerisaiKids: pelanggan maklum dah bayar · ${S.user.email}`, _template: 'table', _captcha: 'false',
-        Emel: S.user.email, Nama: f.name || '-', Peranti: f.phone || '-', Jumlah: `RM${price().price} (setahun)`, Masa: new Date().toLocaleString('ms-MY'),
+        Emel: S.user.email, Nama: f.name || '-', Telefon: f.phone || '-', Jumlah: `RM${price().price} (setahun)`, Masa: new Date().toLocaleString('ms-MY'),
         Semak: 'Semak resit di WhatsApp, kemudian luluskan: https://perisaikids.ktlabs.my/admin/' }),
     }).catch(() => {});
   } catch {}
@@ -300,7 +300,7 @@ function notifyAdmin(email, name = '', phone = '') {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ _subject: 'PerisaiKids: pendaftaran baru menunggu kelulusan', _template: 'table', _captcha: 'false',
         email,
-        Nama: name || '-', Peranti: phone || '-', WhatsApp: phone ? `https://wa.me/${phone.replace(/^0/, '60').replace(/\D/g, '')}` : '-', Masa: new Date().toLocaleString('ms-MY'), Luluskan: 'https://perisaikids.ktlabs.my/admin/' }),
+        Nama: name || '-', Telefon: phone || '-', WhatsApp: phone ? `https://wa.me/${phone.replace(/^0/, '60').replace(/\D/g, '')}` : '-', Masa: new Date().toLocaleString('ms-MY'), Luluskan: 'https://perisaikids.ktlabs.my/admin/' }),
     }).catch(() => {});
   } catch {}
 }
@@ -331,7 +331,7 @@ function payCard() {
     <a class="cta" href="${QR_IMG}" download="PerisaiKids-DuitNow-QR.png" style="display:flex;align-items:center;justify-content:center;text-decoration:none;background:#EEF2FF;color:#3730A3">Simpan QR ke galeri</a>
     ${paidBtn(S.family?.payClaimAt ? 'Hantar resit sekali lagi' : 'Saya dah bayar · hantar resit')}
     ${S.family?.payClaimAt ? `<div class="rot-prev" style="background:#ECFDF5;color:#065F46">✓ Admin telah dimaklumkan pada ${new Date(S.family.payClaimAt).toLocaleString('ms-MY', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}. Akaun akan diaktifkan selepas resit disemak.</div>` : ''}
-    <small style="color:#64748B;text-align:center">Untuk bayar dari peranti yang sama: simpan QR, kemudian pilih gambar QR dalam app bank anda.</small>
+    <small style="color:#64748B;text-align:center">Untuk bayar dari telefon yang sama: simpan QR, kemudian pilih gambar QR dalam app bank anda.</small>
   </div>`;
 }
 function trialBanner() {
@@ -340,14 +340,14 @@ function trialBanner() {
   let seen = ''; try { seen = localStorage.getItem('pk_ok_seen') || ''; } catch {}
   if (a.status === 'approved' && f.approvedAt && seen !== String(f.approvedAt)) return `<div class="trial" style="background:#DCFCE7;color:#14532D"><b>🎉 Akaun anda telah aktif</b><span>Terima kasih atas sokongan anda. Semua fungsi PerisaiKids kini boleh digunakan sepenuhnya.</span><button class="link" style="align-self:flex-start;padding:4px 0;color:#14532D" data-okseen="${f.approvedAt}">OK, faham</button></div>`;
   if (a.status === 'approved' && a.end && a.left <= 30) return `<div class="trial" style="background:#FEF3C7;color:#78350F"><b>Langganan tamat dalam ${a.left} hari</b><span>Aktif hingga ${new Date(a.end).toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' })}. Perbaharui RM${esc(price().price)} setahun supaya kawalan dari dashboard tidak terhenti.</span><button class="link" style="align-self:flex-start;padding:4px 0;color:#78350F" data-modal="pay">Perbaharui (DuitNow QR) ›</button></div>`;
-  return a.status === 'trial' ? `<div class="trial"><b>Percubaan percuma · ${a.left} hari lagi</b><span>Semua fungsi boleh digunakan sepanjang percubaan. Untuk teruskan selepas ${a.left} hari, langgan RM${esc(price().price)} setahun (peranti anak tanpa had).</span><button class="link" style="align-self:flex-start;padding:4px 0" data-modal="pay">Cara bayar (DuitNow QR) ›</button></div><div style="padding:6px 16px 4px">${premiumCard(true)}</div>` : '';
+  return a.status === 'trial' ? `<div class="trial"><b>Percubaan percuma · ${a.left} hari lagi</b><span>Semua fungsi boleh digunakan sepanjang percubaan. Untuk teruskan selepas ${a.left} hari, langgan RM${esc(price().price)} setahun (telefon anak tanpa had).</span><button class="link" style="align-self:flex-start;padding:4px 0" data-modal="pay">Cara bayar (DuitNow QR) ›</button></div><div style="padding:6px 16px 4px">${premiumCard(true)}</div>` : '';
 }
 function blockedView() {
   const a = acct();
   return `<div class="authwrap"><div class="logo"><i>${shield}</i><span>Perisai<em>Kids</em></span></div>
     <h1 style="margin:8px 0 0;font-size:24px;font-weight:800">${a.status === 'rejected' ? 'Akaun tidak diluluskan' : a.status === 'renew' ? 'Langganan telah tamat' : 'Tempoh percubaan tamat'}</h1>
-    <div class="info">${a.status === 'rejected' ? 'Akaun ini tidak diluluskan oleh admin.' : a.status === 'renew' ? `Langganan tahunan anda tamat pada ${new Date(a.end).toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' })}. Perbaharui untuk terus mengawal peranti anak dari dashboard.` : 'Percubaan percuma 7 hari telah tamat dan akaun anda masih menunggu kelulusan admin.'}
-    Peranti anak <b>tetap dilindungi</b> dengan tetapan terakhir, tetapi tetapan tidak boleh diubah dari dashboard buat masa ini.</div>
+    <div class="info">${a.status === 'rejected' ? 'Akaun ini tidak diluluskan oleh admin.' : a.status === 'renew' ? `Langganan tahunan anda tamat pada ${new Date(a.end).toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' })}. Perbaharui untuk terus mengawal telefon anak dari dashboard.` : 'Percubaan percuma 7 hari telah tamat dan akaun anda masih menunggu kelulusan admin.'}
+    Telefon anak <b>tetap dilindungi</b> dengan tetapan terakhir, tetapi tetapan tidak boleh diubah dari dashboard buat masa ini.</div>
     ${premiumCard(false)}
     ${a.status === 'rejected' ? '' : payCard()}
     <button class="cta" onclick="location.reload()">Semak semula</button><button class="link" data-logout>Log keluar</button></div>`;
@@ -400,7 +400,7 @@ function usageCard(d, big) {
   const top = (st.topApps || []).slice(0, 3);
   const tag = big ? 'div' : 'button';
   return `<${tag} class="fl-use"${big ? '' : ` data-kid="${d.id}"`}>
-    <div class="grow"><b>${oldCount(st) ? '±' : ''}${fmt(usedOf(st))}</b><span>Masa skrin hari ini${oldCount(st) ? ' (anggaran)' : ''}</span>${oldCount(st) && big ? '<small style="display:block;margin-top:6px;font-size:12px;color:#B45309;line-height:1.4">Peranti ini masih versi lama: had masa skrin hanya berfungsi selepas dikemas kini ke v1.0.63 dari Play Store.</small>' : ''}</div>
+    <div class="grow"><b>${oldCount(st) ? '±' : ''}${fmt(usedOf(st))}</b><span>Masa skrin hari ini${oldCount(st) ? ' (anggaran)' : ''}</span>${oldCount(st) && big ? '<small style="display:block;margin-top:6px;font-size:12px;color:#B45309;line-height:1.4">Telefon ini masih versi lama: had masa skrin hanya berfungsi selepas dikemas kini ke v1.0.63 dari Play Store.</small>' : ''}</div>
     <div class="fl-apps">${top.map((a) => `<i${a.p ? ` data-icp="${esc(a.p)}"` : ''} title="${esc(a.label)}">${esc((a.label || '?')[0].toUpperCase())}</i>`).join('')}</div></${tag}>`;
 }
 // Phone page: everything about time in one box (used / limit, bar, top apps, ± Masa, Tukar had).
@@ -428,7 +428,7 @@ function nowLine(d, big) {
   if (!n || isPC(d)) return '';
   const at = n.at?.toMillis ? n.at.toMillis() : 0;
   const fresh = at && Date.now() - at < 4 * 60000;
-  if (!fresh) return big ? `<div class="fl-now idle"><i class="dot"></i><span class="grow">Tiada aktiviti live sekarang<small>Peranti mungkin tidak digunakan atau tiada internet</small></span></div>` : '';
+  if (!fresh) return big ? `<div class="fl-now idle"><i class="dot"></i><span class="grow">Tiada aktiviti live sekarang<small>Telefon mungkin tidak digunakan atau tiada internet</small></span></div>` : '';
   const mins = Math.max(0, Math.round(((n.t || 0) - (n.since || n.t || 0) + Date.now() - at) / 60000));
   const since = mins < 1 ? 'baru sahaja' : 'sejak ' + fmt(mins);
   const what = n.off ? 'Skrin tutup' : n.home ? 'Di skrin utama' : n.blk ? 'Di skrin sekatan PerisaiKids' : `Sedang buka <b>${esc(n.l || n.p || '?')}</b>`;
@@ -444,7 +444,7 @@ function deviceBox(d, link) {
     const paused = !!st.paused;
     const seg = (attr, icon, label, on, cls) => `<button class="pk-seg ${cls}${on ? ' on' : ''}" ${on ? 'aria-pressed="true"' : attr + ` data-id="${d.id}"`}>${ico(icon, on ? '#fff' : '#1E1B4B', 18)}${label}</button>`;
     return `<div class="fl-dev">${stateChip(d)}
-    ${seen ? `<div class="pk-segs" role="group" aria-label="Mod peranti">
+    ${seen ? `<div class="pk-segs" role="group" aria-label="Mod telefon">
       ${seg('data-qmodal="lock"', 'lock', 'Kunci', locked, 'k')}
       ${seg('data-quick="normal"', 'set', 'Ikut peraturan', !locked && !paused, 'b')}
       ${seg('data-qmodal="pause"', 'unlock', 'Bebas', paused && !locked, 'f')}
@@ -457,7 +457,7 @@ function deviceBox(d, link) {
     ${nowLine(d, false)}
     ${seen ? `<div class="fl-btns">${locked ? `<button class="fl-btn on" data-quick="unlock" data-id="${d.id}">${ico('unlock', '#fff', 18)}Buka kunci</button>` : `<button class="fl-btn" data-qmodal="lock" data-id="${d.id}">${ico('lock', '#3730A3', 18)}Kunci</button>`}
       <button class="fl-btn" data-qmodal="today" data-id="${d.id}">${ico('time', '#3730A3', 18)}± Masa</button></div>`
-      : '<div class="info" style="font-size:13px">Menunggu peranti bersambung: pastikan internet ON dan buka PerisaiKids sekali.</div>'}
+      : '<div class="info" style="font-size:13px">Menunggu telefon bersambung: pastikan internet ON dan buka PerisaiKids sekali.</div>'}
   </div>`;
 }
 function weekText(c) {
@@ -499,18 +499,18 @@ function stepHead(n, title, next) {
 }
 function installSteps() {
   const email = S.user?.email || '';
-  const wa = 'https://wa.me/?text=' + encodeURIComponent('Pasang PerisaiKids di peranti anak: buka pautan ini DI PERANTI ANAK dan ikut langkah. ' + PASANG + '?e=' + email);
+  const wa = 'https://wa.me/?text=' + encodeURIComponent('Pasang PerisaiKids di telefon anak: buka pautan ini DI TELEFON ANAK dan ikut langkah. ' + PASANG + '?e=' + email);
   const box = 'background:#F8FAFC;border:1px solid #E2E8F0;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;text-align:left';
   const btn = (href, label, primary, ext) => `<a href="${href}" ${ext ? 'target="_blank" rel="noopener"' : ''} style="display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;font-weight:700;font-size:16px;text-decoration:none;${primary ? 'background:linear-gradient(100deg,#4F46E5,#7C6CF0);color:#fff' : 'background:#EEF2FF;color:#3730A3'}">${label}</a>`;
-  return `<p style="margin:0;font-size:15px;line-height:1.6;color:#334155;text-align:left">Sekarang pasang PerisaiKids <b>di peranti anak</b> dari Google Play. Panduan langkah demi langkah ada di <b>perisaikids.ktlabs.my/pasang</b>. Pilih satu cara:</p>
-    <div style="${box}"><b style="font-size:15px">Cara A: Anda sedang pegang peranti anak</b>
-      <span style="font-size:14px;color:#475569;line-height:1.5">Buka dashboard ini di peranti anak? Tekan butang di bawah.</span>
+  return `<p style="margin:0;font-size:15px;line-height:1.6;color:#334155;text-align:left">Sekarang pasang PerisaiKids <b>di telefon anak</b> dari Google Play. Panduan langkah demi langkah ada di <b>perisaikids.ktlabs.my/pasang</b>. Pilih satu cara:</p>
+    <div style="${box}"><b style="font-size:15px">Cara A: Anda sedang pegang telefon anak</b>
+      <span style="font-size:14px;color:#475569;line-height:1.5">Buka dashboard ini di telefon anak? Tekan butang di bawah.</span>
       ${btn('/pasang/?e=' + encodeURIComponent(email), 'Mula panduan pasang →', true)}</div>
-    <div style="${box}"><b style="font-size:15px">Cara B: Hantar ke peranti anak</b>
-      <span style="font-size:14px;color:#475569;line-height:1.5">Hantar pautan melalui WhatsApp ke peranti anak, atau imbas kod QR ini dengan kamera peranti anak.</span>
+    <div style="${box}"><b style="font-size:15px">Cara B: Hantar ke telefon anak</b>
+      <span style="font-size:14px;color:#475569;line-height:1.5">Hantar pautan melalui WhatsApp ke telefon anak, atau imbas kod QR ini dengan kamera telefon anak.</span>
       ${btn(wa, 'Hantar pautan melalui WhatsApp ↗', false, true)}
       <img src="/img/qr-pasang.svg" alt="Kod QR ke perisaikids.ktlabs.my/pasang" width="140" height="140" style="align-self:center;background:#fff;border-radius:12px;padding:6px"></div>
-    <div style="display:flex;gap:10px;align-items:center;background:#EEF2FF;border-radius:14px;padding:12px 14px;text-align:left"><span style="flex:none;width:10px;height:10px;border-radius:5px;background:#6366F1;animation:pkp 1.2s infinite"></span><span style="font-size:14px;color:#3730A3;line-height:1.5">Menunggu peranti anak… Selepas anak log masuk dalam app dengan <b>${esc(email)}</b>, peranti muncul di sini secara automatik.</span></div>
+    <div style="display:flex;gap:10px;align-items:center;background:#EEF2FF;border-radius:14px;padding:12px 14px;text-align:left"><span style="flex:none;width:10px;height:10px;border-radius:5px;background:#6366F1;animation:pkp 1.2s infinite"></span><span style="font-size:14px;color:#3730A3;line-height:1.5">Menunggu telefon anak… Selepas anak log masuk dalam app dengan <b>${esc(email)}</b>, telefon muncul di sini secara automatik.</span></div>
     <style>@keyframes pkp{0%,100%{opacity:1}50%{opacity:.25}}</style>`;
 }
 
@@ -521,9 +521,9 @@ function authView() {
   return `<div class="authwrap">
     <a href="/" style="align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:12px;background:#EEF2FF;color:#3730A3;font-weight:700;font-size:14px;text-decoration:none">← Kembali ke laman utama</a>
     <div class="logo"><i>${shield}</i><span>Perisai<em>Kids</em></span></div>
-    ${m === 'register' ? stepHead(1, 'Daftar akaun', 'Tetapkan PIN keluarga, kemudian pasang di peranti anak') : ''}
+    ${m === 'register' ? stepHead(1, 'Daftar akaun', 'Tetapkan PIN keluarga, kemudian pasang di telefon anak') : ''}
     <h1 style="margin:8px 0 0;font-size:26px;font-weight:800">${title}</h1>
-    ${m === 'register' ? '<div class="info">Kata laluan yang anda cipta di sini ialah <b>kata laluan utama</b>. Ia diperlukan untuk buka tetapan PerisaiKids dan buang app dari peranti anak. Jangan beri kepada anak.</div>' : ''}
+    ${m === 'register' ? '<div class="info">Kata laluan yang anda cipta di sini ialah <b>kata laluan utama</b>. Ia diperlukan untuk buka tetapan PerisaiKids dan buang app dari telefon anak. Jangan beri kepada anak.</div>' : ''}
     ${m === 'reset' ? '<div class="info">Kami akan hantar pautan untuk set kata laluan baru ke emel anda. Semak juga folder <b>Spam</b>. Pautan membawa anda terus ke dashboard.</div>' : ''}
     ${S.authErr ? `<div class="err">${esc(S.authErr)}</div>` : ''}
     <form id="authform" style="display:flex;flex-direction:column;gap:14px">
@@ -671,7 +671,7 @@ async function sendCmd(id, key, value, msg) {
   const off = dv && !devState(dv).online;
   const at = Date.now(), ch = { ['cmd.' + key]: { ...value, n: nonce(), at } };
   if (liftsAutoCut(dv, key, value)) { ch['cmd.netcut'] = { stop: true, n: nonce(), at }; msg += ' · internet dihidupkan semula'; }
-  try { await updateDoc(devRef(id), ch); wake([id]); toast(off ? msg + '. Peranti luar talian: akan berkuat kuasa bila peranti ada internet.' : msg); }
+  try { await updateDoc(devRef(id), ch); wake([id]); toast(off ? msg + '. Telefon luar talian: akan berkuat kuasa bila telefon ada internet.' : msg); }
   catch (e) { toast(errMsg(e)); }
 }
 
@@ -679,7 +679,7 @@ async function sendCmd(id, key, value, msg) {
 function selected() { return S.sel ? S.devices.filter((d) => S.sel.includes(d.id)) : S.devices; }
 async function sendCmdAll(key, value, msg) {
   const ds = selected();
-  if (!ds.length) return toast('Tandakan sekurang-kurangnya satu peranti');
+  if (!ds.length) return toast('Tandakan sekurang-kurangnya satu telefon');
   try {
     const b = writeBatch(db);
     const v = { ...value, n: nonce(), at: Date.now() };
@@ -709,10 +709,10 @@ const cleanHost = (v) => String(v || '').trim().toLowerCase().replace(/^[a-z]+:\
 function allowCard() {
   const list = S.family?.webAllow || [];
   return `<div class="card" style="gap:10px"><b style="font-size:15px;color:#1E1B4B">Laman web dibenarkan</b>
-    <p class="pinc-sub" style="margin:0">Laman yang tersekat oleh penapis tapi selamat (contohnya laman sekolah atau link kerja). Dibenarkan di semua peranti anak.</p>
+    <p class="pinc-sub" style="margin:0">Laman yang tersekat oleh penapis tapi selamat (contohnya laman sekolah atau link kerja). Dibenarkan di semua telefon anak.</p>
     <div class="allow-list">${ALLOW_BUILTIN.map((d) => `<span class="allow-chip fixed">${d}</span>`).join('')}${list.map((d) => `<span class="allow-chip">${esc(d)}<button aria-label="Buang ${esc(d)}" data-unallow="${esc(d)}">✕</button></span>`).join('')}</div>
     <form id="allowform" class="allow-add"><input id="allowin" placeholder="contoh: sekolahku.edu.my" autocomplete="off" autocapitalize="none" inputmode="url"><button class="cta" type="submit">Tambah</button></form>
-    <span style="font-size:12px;color:#94A3B8">Perlu PerisaiKids v1.0.96 ke atas di peranti anak.</span></div>`;
+    <span style="font-size:12px;color:#94A3B8">Perlu PerisaiKids v1.0.96 ke atas di telefon anak.</span></div>`;
 }
 async function saveAllow(list) {
   const uid = S.user.uid, b = writeBatch(db);
@@ -796,7 +796,7 @@ function pinCard(pin, rot) {
       <div class="pinc-meta"><span>PIN baru dalam <b>${rotLeftMin(rot.every)} min</b></span><span>Bertukar ${hhmm(Date.now() + rotLeftMin(rot.every) * 60000)}</span></div>` : ''}
     <div class="pinc-sep"></div>
     <div><b style="font-size:15px;color:#1E1B4B">PIN bertukar sendiri</b>
-      <p class="pinc-sub">PIN baru dijana secara rawak ikut masa, jadi PIN lama tak boleh diguna berulang kali. Peranti anak tahu PIN baru walaupun tanpa internet.</p></div>
+      <p class="pinc-sub">PIN baru dijana secara rawak ikut masa, jadi PIN lama tak boleh diguna berulang kali. Telefon anak tahu PIN baru walaupun tanpa internet.</p></div>
     <div class="pinc-seg" role="radiogroup">${seg.map(([m, l]) => `<button role="radio" aria-checked="${(rot?.every || 0) === m}" data-rot="${m}">${l}</button>`).join('')}<button role="radio" aria-checked="${custom}" data-modal="rot">${custom ? rotLabel(rot.every) : 'Lain'}</button></div>
   </div>`;
 }
@@ -841,7 +841,7 @@ async function checkInvites() {
       const p = await getDoc(doc(db, 'pairings', code)).catch(() => null);
       if (!p || !p.exists() || p.data().fid || !p.data().join) continue;
       await pairDevice(code, v.name).catch(() => null);
-      delete left[code]; changed = true; joined = v.name || p.data().model || 'Peranti anak';
+      delete left[code]; changed = true; joined = v.name || p.data().model || 'Telefon anak';
     }
     if (changed) await updateDoc(doc(db, 'families', S.user.uid), { invites: left });
     if (joined) { if (S.modal === 'invite') S.modal = null; toast(`${joined} disambung ✓`); render(); }
@@ -852,11 +852,11 @@ setInterval(() => { if (document.visibilityState === 'visible') checkInvites(); 
 async function pairDevice(code, name) {
   const pref = doc(db, 'pairings', code);
   const p = await getDoc(pref);
-  if (!p.exists()) throw new Error('Kod tidak dijumpai. Semak semula kod pada peranti anak.');
+  if (!p.exists()) throw new Error('Kod tidak dijumpai. Semak semula kod pada telefon anak.');
   const d = p.data();
-  if (d.fid) throw new Error('Kod ini sudah digunakan. Minta kod baru pada peranti anak.');
-  if ((d.expiresAt || 0) < Date.now()) throw new Error('Kod sudah tamat tempoh. Tekan "Kod baru" pada peranti anak.');
-  await setDoc(devRef(d.did), { name: name || d.model || 'Peranti anak', model: d.model || '', pairedAt: serverTimestamp(), cmd: {} });
+  if (d.fid) throw new Error('Kod ini sudah digunakan. Minta kod baru pada telefon anak.');
+  if ((d.expiresAt || 0) < Date.now()) throw new Error('Kod sudah tamat tempoh. Tekan "Kod baru" pada telefon anak.');
+  await setDoc(devRef(d.did), { name: name || d.model || 'Telefon anak', model: d.model || '', pairedAt: serverTimestamp(), cmd: {} });
   await updateDoc(pref, { fid: S.user.uid, claimedAt: Date.now() });
 }
 
@@ -868,7 +868,7 @@ function resetView() {
     <div class="logo"><i>${shield}</i><span>Perisai<em>Kids</em></span></div>
     <h1 style="margin:8px 0 0;font-size:26px;font-weight:800">Set kata laluan baru</h1>
     ${r.err ? `<div class="err">${esc(r.err)}</div>` : ''}
-    ${r.email ? `<div class="info">Akaun: <b>${esc(r.email)}</b><br>Kata laluan baru ini akan jadi <b>kata laluan utama</b> untuk semua peranti anak.</div>
+    ${r.email ? `<div class="info">Akaun: <b>${esc(r.email)}</b><br>Kata laluan baru ini akan jadi <b>kata laluan utama</b> untuk semua telefon anak.</div>
     <form id="resetform" style="display:flex;flex-direction:column;gap:14px">
       <div class="field"><label for="rp">Kata laluan baru</label><input id="rp" type="password" autocomplete="new-password" minlength="8" required><small>Sekurang-kurangnya 8 aksara.</small></div>
       <div class="field"><label for="rp2">Taip semula</label><input id="rp2" type="password" autocomplete="new-password" required></div>
@@ -892,7 +892,7 @@ async function submitReset() {
     const cred = await signInWithEmailAndPassword(auth, S.reset.email, pw);
     await syncMaster(cred.user, pw, false);
     S.reset = null; history.replaceState(null, '', location.pathname);
-    toast('Kata laluan utama ditukar untuk semua peranti');
+    toast('Kata laluan utama ditukar untuk semua telefon');
   } catch (e) { S.reset.err = errMsg(e); }
   S.busy = false; render();
 }
@@ -901,9 +901,9 @@ async function submitReset() {
 function needPinView() {
   return `<div class="authwrap">
     <div class="logo"><i>${shield}</i><span>Perisai<em>Kids</em></span></div>
-    ${stepHead(2, 'PIN keluarga', 'Pasang PerisaiKids di peranti anak')}
+    ${stepHead(2, 'PIN keluarga', 'Pasang PerisaiKids di telefon anak')}
     <h1 style="margin:8px 0 0;font-size:24px;font-weight:800">Tetapkan PIN keluarga</h1>
-    <div class="info">Satu PIN untuk <b>semua peranti anak</b>. PIN hanya untuk <b>buka semua aplikasi yang disekat selama 30 minit</b> (boleh diulang). Tukar PIN bila-bila masa untuk kunci semula semua peranti. Tetapan PerisaiKids, OFF dan buang app pada peranti perlukan <b>kata laluan utama</b>.</div>
+    <div class="info">Satu PIN untuk <b>semua telefon anak</b>. PIN hanya untuk <b>buka semua aplikasi yang disekat selama 30 minit</b> (boleh diulang). Tukar PIN bila-bila masa untuk kunci semula semua telefon. Tetapan PerisaiKids, OFF dan buang app pada telefon perlukan <b>kata laluan utama</b>.</div>
     <form id="pinform" style="display:flex;flex-direction:column;gap:14px;align-items:center">
       <div class="field" style="align-items:center"><label for="np">PIN (4–6 nombor)</label><input id="np" class="pin" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required></div>
       <button class="cta" type="submit">Simpan PIN & teruskan →</button>
@@ -925,7 +925,7 @@ function home() {
     ${ds.length ? `<div class="stats"><div><b style="color:#15803D">${ok}</b><span>Dilindungi</span></div><div><b style="color:${warn ? '#B45309' : '#1E1B4B'}">${warn}</b><span>Perlu perhatian</span></div><div><b>${fmt(total)}</b><span>Masa skrin hari ini</span></div></div>` : ''}
     <div class="body" style="padding-top:4px">
     ${installCard()}
-    ${ds.length ? '' : `<div class="empty" style="align-items:stretch;text-align:left;gap:14px">${stepHead(3, 'Pasang di peranti anak', '')}<b style="font-size:19px">Pasang PerisaiKids di peranti anak</b>${installSteps()}</div>`}
+    ${ds.length ? '' : `<div class="empty" style="align-items:stretch;text-align:left;gap:14px">${stepHead(3, 'Pasang di telefon anak', '')}<b style="font-size:19px">Pasang PerisaiKids di telefon anak</b>${installSteps()}</div>`}
     ${ds.map((d, i) => {
       const { st, seen } = devState(d);
       const lim = st.limitMin || 0, used = st.usedMin || 0;
@@ -937,7 +937,7 @@ function home() {
         ${extra ? `<div style="padding:0 4px">${extra}</div>` : ''}</div>`;
     }).join('')}
     ${(S.iphones || []).map(iosCard).join('')}
-    <button class="add" data-modal="invite">+ Tambah peranti Android</button>
+    <button class="add" data-modal="invite">+ Tambah telefon</button>
     <button class="add" data-modal="pc">+ Tambah PC Windows</button>
     <button class="add" data-modal="iphone">+ Tambah iPhone / iPad</button>
     <div style="height:70px"></div>
@@ -954,11 +954,11 @@ function kid() {
   const [rc, rt] = ringColors(d);
   const i = S.devices.indexOf(d);
   const banners = [
-    !seen && ['#EEF2FF', '#3730A3', 'Menunggu peranti ini bersambung. Pastikan internet ON dan buka PerisaiKids sekali.'],
+    !seen && ['#EEF2FF', '#3730A3', 'Menunggu telefon ini bersambung. Pastikan internet ON dan buka PerisaiKids sekali.'],
     // Lock and Mod Bebas show in the coloured status and the mode switch above.
     webOff && ['#FEE2E2', '#991B1B', st.webOffUntil > Date.now() + 365 * 864e5 ? 'Penapis web keluarga OFF sehingga anda tekan Web ON.' : 'Penapis web keluarga OFF hingga ' + t(st.webOffUntil) + '.'],
     st.netCutUntil > Date.now() && ['#FEE2E2', '#991B1B', `🚫 <b>Internet dimatikan ${st.netCutUntil > Date.now() + 365 * 864e5 ? 'sehingga anda ON semula' : 'hingga ' + t(st.netCutUntil)}</b>${st.netCutBy === 'parent' ? ' oleh anda' : ' kerana terlalu banyak cubaan buka app yang ditutup'}. Panggilan &amp; SMS biasa masih boleh.<button class="fl-btn" style="margin-top:10px;width:100%;background:#DC2626;color:#fff" data-quick="netcutend" data-id="${d.id}">Hidupkan internet sekarang</button>`],
-    guardOff(d) && ['#FEE2E2', '#991B1B', '⚠️ <b>Perlindungan dimatikan.</b> App tidak disekat sekarang. Ambil peranti anak, buka PerisaiKids dan tekan item yang merah (Kebolehcapaian). Peranti ini disemak setiap 15 minit.'],
+    guardOff(d) && ['#FEE2E2', '#991B1B', '⚠️ <b>Perlindungan dimatikan.</b> App tidak disekat sekarang. Ambil telefon anak, buka PerisaiKids dan tekan item yang merah (Kebolehcapaian). Telefon ini disemak setiap 15 minit.'],
     st.protected === false && !guardOff(d) && ['#FEF3C7', '#92400E', esc(missingText(st))],
   ].filter(Boolean);
   const week = Array.isArray(st.week) ? st.week.slice(-7) : [];
@@ -986,9 +986,9 @@ function kid() {
       ${webOff ? row(`data-quick="webon" data-id="${d.id}"`, 'web', 'Penapis web OFF', 'Tekan untuk hidupkan semula sekarang', '#B91C1C')
         : row(`data-qmodal="weboff" data-id="${d.id}"`, 'web', 'Penapis web', 'ON · laman dewasa disekat', '#15803D')}
       ${isPC(d) ? '' : st.netCutUntil > Date.now() ? row(`data-quick="netcutend" data-id="${d.id}"`, 'web', 'Internet OFF', (st.netCutUntil > Date.now() + 365 * 864e5 ? 'Sehingga anda ON semula' : 'Hingga ' + t(st.netCutUntil)) + ' · tekan untuk ON sekarang', '#DC2626')
-        : row(`data-qmodal="netoff" data-id="${d.id}"`, 'web', 'Internet', st.netCutBy === undefined && st.netcutOn === undefined ? 'Perlukan PerisaiKids v1.0.76 di peranti anak' : 'ON · tekan untuk matikan internet peranti ini', '#15803D')}
+        : row(`data-qmodal="netoff" data-id="${d.id}"`, 'web', 'Internet', st.netCutBy === undefined && st.netcutOn === undefined ? 'Perlukan PerisaiKids v1.0.76 di telefon anak' : 'ON · tekan untuk matikan internet telefon ini', '#15803D')}
       ${isPC(d) ? '' : st.ringing ? row(`data-ring="stop" data-id="${d.id}"`, 'ring', 'Sedang berbunyi…', 'Tekan untuk hentikan bunyi', '#DC2626')
-        : row(`data-ring="go" data-id="${d.id}"`, 'ring', 'Bunyikan peranti', 'Bunyi kuat 5 minit untuk cari peranti, walaupun dalam mod senyap', '#0891B2')}
+        : row(`data-ring="go" data-id="${d.id}"`, 'ring', 'Bunyikan telefon', 'Bunyi kuat 5 minit untuk cari telefon, walaupun dalam mod senyap', '#0891B2')}
       </div>`; })()}
     ${week.length ? `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">Masa skrin 7 hari</b><span class="sub">Purata ${fmt(Math.round(week.reduce((a, w) => a + (w.min || 0), 0) / week.length))}</span></div>
       <div class="chart">${week.map((w, k) => `<div><i style="height:${Math.max(4, Math.round((w.min || 0) / wmax * 110))}px;background:${k === week.length - 1 ? '#4F46E5' : (lim && w.min > lim ? '#FCA5A5' : '#C7D2FE')}"></i><span${k === week.length - 1 ? ' style="font-weight:700;color:#1E1B4B"' : ''}>${days[new Date(w.d + 'T12:00').getDay()]}</span></div>`).join('')}</div>
@@ -996,11 +996,11 @@ function kid() {
     ${(st.topApps || []).length ? `<div class="card"><b style="font-size:16px">App paling banyak digunakan hari ini</b>${st.topApps.map((a, k) => `<div class="tapp"><i style="background:${TC[k % 5]}22;color:${TC[k % 5]}"${a.p ? ` data-icp="${esc(a.p)}"` : ''}>${esc((a.label || '?')[0].toUpperCase())}</i>
       <div class="grow"><div class="l"><b>${esc(a.label)}</b><span>${fmt(a.min)}</span></div><div class="track" style="height:6px"><div class="fill" style="height:6px;width:${Math.round(a.min / tmax * 100)}%;background:${TC[k % 5]}"></div></div></div></div>`).join('')}</div>` : ''}
     <div class="list">
-      <button class="li" data-go="pin">${ico('key', '#4338CA')}<span class="t"><b>Tukar PIN &amp; kunci semua peranti</b><span>Semua peranti kembali ke tetapan asal</span></span>${ico('chev', '#94A3B8', 18)}</button>
-      <button class="li" data-cmd="relock">${ico('reset', '#4338CA')}<span class="t"><b>Reset peranti ini ke tetapan asal</b><span>Tutup sekatan yang dibuka &amp; batal masa tambahan</span></span></button>
+      <button class="li" data-go="pin">${ico('key', '#4338CA')}<span class="t"><b>Tukar PIN &amp; kunci semua telefon</b><span>Semua telefon kembali ke tetapan asal</span></span>${ico('chev', '#94A3B8', 18)}</button>
+      <button class="li" data-cmd="relock">${ico('reset', '#4338CA')}<span class="t"><b>Reset telefon ini ke tetapan asal</b><span>Tutup sekatan yang dibuka &amp; batal masa tambahan</span></span></button>
       <button class="li" data-modal="rename">${ico('check', '#4338CA')}<span class="t"><b>Tukar nama</b><span>${esc(d.name)}</span></span></button>
       <button class="li" data-modal="remove">${ico('warn', '#B91C1C')}<span class="t"><b style="color:#991B1B">Benarkan buang PerisaiKids</b><span>Sah 10 minit · perlu kata laluan utama</span></span></button>
-      <button class="li" data-modal="unpair">${ico('ban', '#B91C1C')}<span class="t"><b style="color:#991B1B">Putuskan dari dashboard</b><span>Peranti tidak lagi dikawal dari sini</span></span></button>
+      <button class="li" data-modal="unpair">${ico('ban', '#B91C1C')}<span class="t"><b style="color:#991B1B">Putuskan dari dashboard</b><span>Telefon tidak lagi dikawal dari sini</span></span></button>
     </div>
   </div>`;
 }
@@ -1062,7 +1062,7 @@ function openSched(ids) {
   S.tab = 'sched'; window.scrollTo(0, 0);
 }
 async function sendSched(ids, msg) {
-  if (!ids.length) return toast('Tandakan sekurang-kurangnya satu peranti');
+  if (!ids.length) return toast('Tandakan sekurang-kurangnya satu telefon');
   const list = S.sd.list.map((r) => ({ id: r.id, name: schName(r), on: r.on, days: r.days, start: r.start, end: r.end, all: !!r.all, ent: !!r.ent }));
   try {
     const b = writeBatch(db); const v = { list, n: nonce(), at: Date.now() };
@@ -1081,9 +1081,9 @@ function schedView() {
   const old = D.ids.map((id) => S.devices.find((x) => x.id === id)).filter((x) => x && !x.status?.cfg?.sch);
   return `<div class="v2bar"><button class="back" aria-label="Kembali" data-tab="${D.from}">${back}</button><div class="grow"><h1>Jadual</h1><small>Sekat app secara automatik pada waktu tertentu</small></div></div>
   <div class="body" style="padding-bottom:120px">
-    <div class="card" style="gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">Guna pada peranti</b><span class="sub" style="margin:0">${D.ids.length} dipilih</span></div>
+    <div class="card" style="gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">Guna pada telefon</b><span class="sub" style="margin:0">${D.ids.length} dipilih</span></div>
       <div class="sch-chips">${S.devices.map((x) => { const on = D.ids.includes(x.id); return `<button aria-pressed="${on}" data-sdev="${x.id}">${on ? '✓ ' : ''}${esc(x.name)}</button>`; }).join('')}</div>
-      <span class="sub" style="margin:0;font-size:13px">Perubahan terus dihantar ke peranti yang ditanda.</span>
+      <span class="sub" style="margin:0;font-size:13px">Perubahan terus dihantar ke telefon yang ditanda.</span>
       ${old.length ? `<div class="banner" style="background:#FEF3C7;color:#92400E;font-size:13px">${old.map((x) => esc(x.name)).join(', ')}: perlu PerisaiKids versi terkini untuk terima jadual dari dashboard.</div>` : ''}</div>
     <div class="list">${D.list.map((r, i) => `<div class="li sch-row${r.on ? '' : ' off'}">
       <button class="sch-main" data-sedit="${i}"><span class="sch-ic">${schIcon(r)}</span>
@@ -1108,9 +1108,9 @@ function schedEditor() {
     <b style="font-size:14px">Apa yang disekat?</b>
     ${opt('all', kind === 'all', 'Semua app', 'Hanya app penting (panggilan, SMS) dan app Dibenarkan boleh dibuka. Tambah app seperti Quran atau app sekolah ke Dibenarkan.')}
     ${kind === 'ent' ? opt('ent', true, 'App Hiburan sahaja', 'App dalam kategori Hiburan ditutup. App lain boleh digunakan.') : ''}
-    ${kind === 'pick' && r.n ? opt('pick', true, `App pilihan (${r.n} app)`, 'Dipilih di peranti anak. Kekal seperti sedia ada.') : ''}
+    ${kind === 'pick' && r.n ? opt('pick', true, `App pilihan (${r.n} app)`, 'Dipilih di telefon anak. Kekal seperti sedia ada.') : ''}
     <div id="serr" class="err" style="display:none"></div>
-    <button class="cta" data-ssave>Simpan &amp; hantar ke ${D.ids.length} peranti</button>
+    <button class="cta" data-ssave>Simpan &amp; hantar ke ${D.ids.length} telefon</button>
     ${D.editIdx >= 0 ? '<button class="link" style="color:#DC2626" data-sdel>Padam jadual ini</button>' : ''}`;
 }
 function grabSched() {
@@ -1139,20 +1139,20 @@ function rulesView() {
     return `<span class="badge" style="color:${CAT[top][1]};background:${CAT[top][2]}">${CAT[top][0]} · ${ks.filter((k) => k === top).length}/${ks.length}</span>`;
   };
   const head = R.multi
-    ? `<div class="v2bar"><button class="back" aria-label="Kembali" data-tab="home">${back}</button><div class="grow"><h1>Sekat app</h1><small>Untuk beberapa peranti sekaligus</small></div></div>
+    ? `<div class="v2bar"><button class="back" aria-label="Kembali" data-tab="home">${back}</button><div class="grow"><h1>Sekat app</h1><small>Untuk beberapa telefon sekaligus</small></div></div>
   <div class="body" style="padding-bottom:120px">
-    <div class="card"><b style="font-size:16px">Guna pada peranti</b>
+    <div class="card"><b style="font-size:16px">Guna pada telefon</b>
       <div class="kids" style="flex-wrap:wrap">${S.devices.map((x) => { const on = R.ids.includes(x.id); return `<button aria-pressed="${on}" data-rdev="${x.id}">${on ? '✓ ' : ''}${esc(x.name)}</button>`; }).join('')}</div>
-      <span class="sub">Tandakan app, kemudian pilih <b>Disekat</b>. Sekatan kekal sehingga anda tukar ke <b>Ikut had</b>. Label "2/3" bermaksud app itu disekat pada 2 daripada 3 peranti.</span></div>
-    ${apps.length ? '' : '<div class="banner" style="background:#FEF3C7;color:#92400E">Senarai app belum diterima dari peranti yang ditanda.</div>'}`
+      <span class="sub">Tandakan app, kemudian pilih <b>Disekat</b>. Sekatan kekal sehingga anda tukar ke <b>Ikut had</b>. Label "2/3" bermaksud app itu disekat pada 2 daripada 3 telefon.</span></div>
+    ${apps.length ? '' : '<div class="banner" style="background:#FEF3C7;color:#92400E">Senarai app belum diterima dari telefon yang ditanda.</div>'}`
     : `<div class="v2bar"><button class="back" aria-label="Kembali" data-tab="kid">${back}</button><div class="grow"><h1>Peraturan app</h1><small>${esc(d.name)}</small></div></div>
   <div class="body" style="padding-bottom:120px">
-    ${apps.length ? '' : '<div class="banner" style="background:#FEF3C7;color:#92400E">Senarai app belum diterima. Kemas kini PerisaiKids pada peranti ini ke versi terkini dan buka app sekali (perlu internet).</div>'}`;
+    ${apps.length ? '' : '<div class="banner" style="background:#FEF3C7;color:#92400E">Senarai app belum diterima. Kemas kini PerisaiKids pada telefon ini ke versi terkini dan buka app sekali (perlu internet).</div>'}`;
   return `${head}
     ${R.multi ? '' : `<div class="card"><div style="display:flex;align-items:center;gap:10px"><b style="flex:1;font-size:16px">Had masa skrin sehari</b>
       <button class="sw" role="switch" aria-label="Had hiburan" aria-checked="${R.entOn}" data-rent><i></i></button></div>
       ${R.entOn ? `<div class="kids" style="flex-wrap:wrap">${LIMS.map((m) => `<button aria-pressed="${R.lim === m}" data-rlim="${m}">${fmt(m)}</button>`).join('')}</div>
-      <span class="sub">Dikira untuk <b>semua app</b> kecuali app penting (peranti, SMS) dan <b>Dibenarkan</b>. Bila masa habis, app ditutup sehingga esok. App <b>Disekat</b> sentiasa tertutup. App <b>Ikut had</b> dikira dalam had masa dan ditutup semasa jadual.</span>` : '<span class="sub">Tiada had masa skrin. Jadual dan app Disekat tetap berjalan.</span>'}</div>`}
+      <span class="sub">Dikira untuk <b>semua app</b> kecuali app penting (telefon, SMS) dan <b>Dibenarkan</b>. Bila masa habis, app ditutup sehingga esok. App <b>Disekat</b> sentiasa tertutup. App <b>Ikut had</b> dikira dalam had masa dan ditutup semasa jadual.</span>` : '<span class="sub">Tiada had masa skrin. Jadual dan app Disekat tetap berjalan.</span>'}</div>`}
     <div class="kids" style="flex-wrap:wrap">${tab('all', 'Semua')}${tab('blk', 'Disekat')}${tab('alw', 'Dibenarkan')}${n('ent') ? tab('ent', 'Hiburan') : ''}${tab('none', 'Ikut had')}</div>
     <input class="search" id="rq" placeholder="Cari app…" value="${esc(R.q)}" style="height:46px;border:1.5px solid #CBD5E1;border-radius:12px;padding:0 14px;font:500 15px Inter,sans-serif">
     ${inTab.length ? `<div style="display:flex;justify-content:space-between;align-items:center"><span class="sub" id="rcount">${list.length} app</span><button class="link" style="min-height:36px;font-size:13px" data-rselall>${allSel ? 'Nyahpilih semua' : 'Pilih semua'}</button></div>` : ''}
@@ -1165,7 +1165,7 @@ function rulesView() {
   <div class="rbar">${R.sel.size ? `<div class="sub" style="text-align:center"><b>${R.sel.size}</b> app dipilih · pindah ke:</div>
     <div class="qas">${Object.entries(CAT).filter(([k]) => k !== 'ent' || n('ent')).map(([k, v]) => `<button class="qa" data-rcat="${k}">${ico(v[3], v[1])}<span>${v[0]}</span></button>`).join('')}
       <button class="qa" data-rcat="">${ico('reset', '#475569')}<span>Ikut had</span></button></div>`
-    : `<div class="sub" style="text-align:center;padding:6px 0">${R.saving ? '⏳ Menghantar ke peranti…' : R.multi ? `✓ Perubahan terus dihantar ke ${R.ids.length} peranti yang ditanda. Tandakan app untuk ubah.` : '✓ Setiap perubahan dihantar ke peranti secara automatik. Tandakan app untuk ubah.'}</div>`}</div>`;
+    : `<div class="sub" style="text-align:center;padding:6px 0">${R.saving ? '⏳ Menghantar ke telefon…' : R.multi ? `✓ Perubahan terus dihantar ke ${R.ids.length} telefon yang ditanda. Tandakan app untuk ubah.` : '✓ Setiap perubahan dihantar ke telefon secara automatik. Tandakan app untuk ubah.'}</div>`}</div>`;
 }
 
 // ---------------------------------------------------------------- time limits (Had masa)
@@ -1179,7 +1179,7 @@ function limitsView() {
       <div class="li" style="flex-direction:column;align-items:stretch;gap:8px;padding:16px">
         <div style="display:flex;justify-content:space-between;align-items:center"><span class="fl-ic">${ico('time', '#4338CA', 20)}</span>
           <button class="sw" role="switch" aria-label="Had sehari" aria-checked="${on}" data-lon><i></i></button></div>
-        <b style="font-size:16px">Had sehari</b><span class="sub" style="margin:0">Jumlah masa ${esc(d.name)} boleh guna peranti setiap hari</span></div>
+        <b style="font-size:16px">Had sehari</b><span class="sub" style="margin:0">Jumlah masa ${esc(d.name)} boleh guna telefon setiap hari</span></div>
       ${on ? `<button class="li" data-modal="today"><span class="t"><b>Hari ini</b><span>${st.usedMin != null ? 'Sudah guna ' + fmt(st.usedMin || 0) + ' · ' + leftText(st).toLowerCase() : 'Ubah untuk hari ini sahaja'}</span></span><b style="font-size:16px">${st.limitMin ? fmt(st.limitMin) : '–'}</b></button>
       <button class="li" data-modal="week"><span class="t"><b>Jadual mingguan</b><span>${weekText(c)}</span></span>${ico('chev', '#94A3B8', 18)}</button>` : ''}
     </div>
@@ -1255,11 +1255,11 @@ function stepper(attr, v) {
 function pinView() {
   const n = S.devices.length;
   return `<div class="bar"><button class="back" aria-label="Kembali" data-tab="${S.kid ? 'kid' : 'acc'}">${back}</button><h1>Tukar PIN keluarga</h1></div>
-  <div class="body"><p style="margin:0;font-size:14px;line-height:1.5;color:#475569">Satu PIN untuk <b>semua peranti anak</b>${n ? ` (${n} peranti)` : ''}. Anak dah tahu PIN? Set PIN baru di sini. Bila menerima PIN baru, semua peranti <b>dikunci semula dan kembali ke tetapan asal</b>: sekatan app yang dibuka ditutup, masa tambahan dibatalkan dan penapis web keluarga ON.</p>
+  <div class="body"><p style="margin:0;font-size:14px;line-height:1.5;color:#475569">Satu PIN untuk <b>semua telefon anak</b>${n ? ` (${n} telefon)` : ''}. Anak dah tahu PIN? Set PIN baru di sini. Bila menerima PIN baru, semua telefon <b>dikunci semula dan kembali ke tetapan asal</b>: sekatan app yang dibuka ditutup, masa tambahan dibatalkan dan penapis web keluarga ON.</p>
   <form id="pinform" style="display:flex;flex-direction:column;gap:14px">
     <div class="card" style="align-items:center"><label for="np" class="lbl" style="margin:0">PIN BARU (4–6 NOMBOR)</label><input id="np" class="pin" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required>
     <button type="button" class="sec" style="border:1px solid #E2E8F0;background:#fff;color:#4338CA;padding:0 18px" data-rand>Jana PIN rawak</button></div>
-    <button class="cta" type="submit">Simpan &amp; hantar ke semua peranti</button></form></div>`;
+    <button class="cta" type="submit">Simpan &amp; hantar ke semua telefon</button></form></div>`;
 }
 
 function act() {
@@ -1276,7 +1276,7 @@ function act() {
     <div class="kids"><button aria-pressed="${S.actKid === 'all'}" data-act="all">Semua</button>${S.devices.map((d) => `<button aria-pressed="${d.id === S.actKid}" data-act="${d.id}">${esc(d.name)}</button>`).join('')}</div></div>
   <div class="body" style="padding-top:4px">
     ${groups.length ? groups.map((g) => `<div class="lbl">${label(g)}</div><div class="list">${g.items.map((e) => { const [ic, c, bg] = TY[e.type] || ['check', '#64748B', '#F1F5F9'];
-      return `<div class="li"><span class="evi" style="background:${bg}">${ico(ic, c, 20)}</span><span class="t"><b>${esc(e.text)}</b><span>${esc(names[e.did] || 'Peranti')} · ${e.at?.toDate ? e.at.toDate().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' }) : ''}</span></span></div>`; }).join('')}</div>`).join('')
+      return `<div class="li"><span class="evi" style="background:${bg}">${ico(ic, c, 20)}</span><span class="t"><b>${esc(e.text)}</b><span>${esc(names[e.did] || 'Telefon')} · ${e.at?.toDate ? e.at.toDate().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' }) : ''}</span></span></div>`; }).join('')}</div>`).join('')
       : '<div class="empty"><p>Belum ada aktiviti. Cubaan buang app, PIN digunakan dan laman disekat akan dipaparkan di sini.</p></div>'}
   </div>`;
 }
@@ -1291,19 +1291,19 @@ function acc() {
     ${pinCard(pin, rot)}
     ${allowCard()}
     <div class="card" style="gap:10px"><b style="font-size:16px">Hujung minggu keluarga</b>
-      <span style="font-size:13px;line-height:1.5;color:#475569">Digunakan untuk had masa <b>Sekolah &amp; cuti</b> semua peranti.</span>
+      <span style="font-size:13px;line-height:1.5;color:#475569">Digunakan untuk had masa <b>Sekolah &amp; cuti</b> semua telefon.</span>
       <div class="wk-we" style="padding:0;border:0;background:none;justify-content:flex-start"><div>${[['ss', 'Sabtu & Ahad'], ['js', 'Jumaat & Sabtu']].map(([k, l]) => `<button aria-pressed="${famWe() === k}" data-famwe="${k}">${l}</button>`).join('')}</div></div>
       <span class="sub" style="margin:0;font-size:12.5px">Hari sekolah: ${famWe() === 'js' ? 'Ahad – Khamis' : 'Isnin – Jumaat'}</span></div>
-    <div class="card" style="background:#EEF2FF"><b style="font-size:16px">Kata laluan utama</b><span style="font-size:13px;line-height:1.5;color:#3730A3">Kata laluan akaun ini. Diperlukan untuk <b>buka tetapan PerisaiKids, OFF dan buang app</b> pada peranti anak. Jangan beri kepada anak.</span>
+    <div class="card" style="background:#EEF2FF"><b style="font-size:16px">Kata laluan utama</b><span style="font-size:13px;line-height:1.5;color:#3730A3">Kata laluan akaun ini. Diperlukan untuk <b>buka tetapan PerisaiKids, OFF dan buang app</b> pada telefon anak. Jangan beri kepada anak.</span>
       <button class="sec" style="border:0;background:#4338CA;color:#fff" data-modal="master">Tukar kata laluan utama</button>
       <button class="sec" style="border:0;background:none;color:#4338CA;height:44px" data-resetpw>Lupa? Hantar pautan reset ke emel</button></div>
     <div class="card"><b style="font-size:16px">Elak terkunci</b>
       <div style="font-size:14px;line-height:1.6;color:#334155">
       • <b>Lupa PIN?</b> Lihat di atas (Tunjuk). Tukar bila-bila masa.<br>
-      • <b>Lupa kata laluan utama?</b> Tekan "Lupa? Hantar pautan reset ke emel". Selepas set kata laluan baru, semua peranti menerimanya dalam 1 minit.<br>
-      • <b>Peranti terkunci?</b> Buka peranti itu di Utama dan tekan <b>Buka kunci sekarang</b>. Kunci juga tamat sendiri bila cukup masa.<br>
+      • <b>Lupa kata laluan utama?</b> Tekan "Lupa? Hantar pautan reset ke emel". Selepas set kata laluan baru, semua telefon menerimanya dalam 1 minit.<br>
+      • <b>Telefon terkunci?</b> Buka telefon itu di Utama dan tekan <b>Buka kunci sekarang</b>. Kunci juga tamat sendiri bila cukup masa.<br>
       • Pastikan anda sentiasa boleh buka emel <b>${esc(S.user.email)}</b>. Benarkan browser <b>simpan kata laluan</b> ini.<br>
-      • Jangan pasang PerisaiKids pada peranti anda sendiri.</div></div>
+      • Jangan pasang PerisaiKids pada telefon anda sendiri.</div></div>
     ${(S.user.email || '').toLowerCase() === 'uruspay.sistem@gmail.com' ? `<a class="cta" href="/admin/" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Buka panel admin (kelulusan pelanggan)</a>` : ''}
     <div class="list"><a class="li" href="/privacy/"><span class="t"><b>Dasar Privasi</b></span></a><button class="li" data-logout><span class="t"><b style="color:#B91C1C">Log keluar</b></span></button></div>
   </div>`;
@@ -1318,13 +1318,13 @@ function modalView() {
   const m = S.modal; if (!m) return '';
   const d = S.devices.find((x) => x.id === S.kid);
   let inner = '';
-  if (m === 'install') inner = `<h2>Pasang pada peranti baru</h2>${installSteps()}`;
+  if (m === 'install') inner = `<h2>Pasang pada telefon baru</h2>${installSteps()}`;
   if (m === 'today' && d) { const st = d.status || {}, c = st.cfg || {};
     // Bonus time only raises the daily limit: during a schedule or a Lock it opens nothing, so offer Mod Bebas.
     const sc = activeSched(st), lk = devState(d).locked;
-    const nowBox = bonusOpens(d) ? `<div class="info" style="font-size:14px;line-height:1.55;background:#1E1B4B;color:#fff;border:0">${sc ? '🌙 <b>' + esc(schName(sc)) + '</b> sedang aktif hingga ' + jamS(sc.end) : '🔒 Peranti <b>sedang dikunci</b>'}.<br>Masa yang ditambah <b style="color:#FBBF24">terus membuka app sekarang</b> untuk tempoh itu (kecuali app Disekat), kemudian ${sc ? 'jadual' : 'Kunci'} berkuat kuasa semula.</div>` : '';
+    const nowBox = bonusOpens(d) ? `<div class="info" style="font-size:14px;line-height:1.55;background:#1E1B4B;color:#fff;border:0">${sc ? '🌙 <b>' + esc(schName(sc)) + '</b> sedang aktif hingga ' + jamS(sc.end) : '🔒 Telefon <b>sedang dikunci</b>'}.<br>Masa yang ditambah <b style="color:#FBBF24">terus membuka app sekarang</b> untuk tempoh itu (kecuali app Disekat), kemudian ${sc ? 'jadual' : 'Kunci'} berkuat kuasa semula.</div>` : '';
     inner = c.entOn === false
-      ? `${nowBox}<h2>Masa hari ini · ${esc(d.name)}</h2><div class="info" style="font-size:14px">Had sehari OFF untuk peranti ini, jadi tiada had masa hari ini.</div><button class="cta" data-lon>Hidupkan had sehari</button>`
+      ? `${nowBox}<h2>Masa hari ini · ${esc(d.name)}</h2><div class="info" style="font-size:14px">Had sehari OFF untuk telefon ini, jadi tiada had masa hari ini.</div><button class="cta" data-lon>Hidupkan had sehari</button>`
       : `${nowBox}<h2 style="text-align:center">${bonusOpens(d) ? 'Beri masa sekarang' : 'Ubah had hari ini'}</h2><p style="margin:0;text-align:center;color:#475569;font-size:14px">${esc(d.name)} · had ${fmt(st.limitMin || 0)} · sudah guna ${fmt(st.usedMin || 0)}</p>
       <div class="wheelbox">${wheel()}<p id="wnote" style="margin:0;text-align:center;font-size:14px;color:#475569">${wheelNote()}</p><button class="cta" data-tdone>Guna</button></div>
       <button class="li" style="border-radius:18px;background:#fff" data-modal="week"><span class="fl-ic">${ico('cal', '#4338CA', 20)}</span><span class="t"><b>Tetapkan had ikut hari dalam seminggu</b></span>${ico('chev', '#94A3B8', 18)}</button>`; }
@@ -1332,7 +1332,7 @@ function modalView() {
     if (!S.wk) { S.wk = Array.isArray(c.wk) && c.wk.length === 7 ? [...c.wk] : Array(7).fill(c.lim ?? 60); S.wkMode = null; S.wkWe = null; S.wkPick = null; }
     inner = `<h2>Jadual mingguan</h2><p style="margin:0;color:#475569;font-size:14px">${esc(d.name)} · had masa skrin untuk setiap hari</p>
       ${weekEditor('wk')}
-      <button class="cta stick" data-wdone>Simpan &amp; hantar ke peranti</button>`; }
+      <button class="cta stick" data-wdone>Simpan &amp; hantar ke telefon</button>`; }
   if (m === 'sched' && S.sd?.edit) inner = schedEditor();
   if (m === 'iphone') inner = S.iosNew ? `<h2>Pasang di ${esc(S.iosNew.name)}</h2>${iosProfileBox(S.iosNew.id)}<button class="cta" data-close>Siap</button>`
     : `<h2>Tambah iPhone / iPad</h2>
@@ -1363,28 +1363,28 @@ function modalView() {
   if (m === 'pay') inner = `<h2>${acct().status === 'approved' ? 'Perbaharui langganan' : 'Langganan tahunan'}</h2>${payCard()}`;
   if (m === 'invite') {
     const iv = Object.entries(S.family?.invites || {}).filter(([, v]) => (v.exp || 0) > Date.now()).sort((a, b) => b[1].at - a[1].at)[0];
-    inner = iv ? `<h2>Kod untuk peranti jauh</h2>
+    inner = iv ? `<h2>Kod untuk telefon jauh</h2>
     <div style="text-align:center;font-size:44px;font-weight:800;letter-spacing:10px;color:#3730A3;background:#EEF2FF;border-radius:16px;padding:16px 0">${iv[0]}</div>
-    <p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Untuk: <b>${esc(iv[1].name || 'Peranti anak')}</b> · sah sehingga <b>${new Date(iv[1].exp).toLocaleString('ms-MY', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</b><br>
-    Hantar kod ini kepada anak atau penjaga. Di peranti anak: pasang PerisaiKids › pada langkah sambung, tekan <b>Guna kod pengaktifan</b> › masukkan kod.<br>
-    Peranti akan muncul di sini sendiri. Tak perlu tunggu di skrin ini.</p>
+    <p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Untuk: <b>${esc(iv[1].name || 'Telefon anak')}</b> · sah sehingga <b>${new Date(iv[1].exp).toLocaleString('ms-MY', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</b><br>
+    Hantar kod ini kepada anak atau penjaga. Di telefon anak: pasang PerisaiKids › pada langkah sambung, tekan <b>Guna kod pengaktifan</b> › masukkan kod.<br>
+    Telefon akan muncul di sini sendiri. Tak perlu tunggu di skrin ini.</p>
     <a class="cta" style="display:flex;align-items:center;justify-content:center;text-decoration:none;background:#16A34A" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Kod PerisaiKids: ${iv[0]}\n1. Pasang app: https://perisaikids.ktlabs.my/pasang/?ok=1\n2. Pada langkah sambung, tekan "Guna kod pengaktifan"\n3. Masukkan kod ${iv[0]}`)}">Hantar melalui WhatsApp</a>
     <button class="cta" style="background:#EEF2FF;color:#3730A3" data-copyinv="${iv[0]}">Salin kod</button>
     <button class="cta" style="background:#fff;color:#B91C1C;border:1.5px solid #FECACA" data-delinv="${iv[0]}">Batal kod ini</button>`
-    : `<h2>Tambah peranti</h2>
-    <div style="font-weight:700;color:#1E1B4B;font-size:15px">Peranti anak ada dengan anda</div>
+    : `<h2>Tambah telefon</h2>
+    <div style="font-weight:700;color:#1E1B4B;font-size:15px">Telefon anak ada dengan anda</div>
     <ol style="margin:0;padding-left:20px;color:#475569;font-size:14px;line-height:1.6">
-      <li>Di peranti anak, pasang PerisaiKids: <b>perisaikids.ktlabs.my/pasang</b></li>
-      <li>Buka app dan ikut langkah. Di skrin <b>Log masuk akaun ibu bapa</b>, masukkan <b>emel</b> dan <b>kata laluan</b> akaun ini${S.user?.email ? ` (<b>${esc(S.user.email)}</b>)` : ''}, serta <b>nama peranti</b>.</li>
-      <li>Tekan <b>Sambung</b>. Peranti akan muncul di sini.</li></ol>
+      <li>Di telefon anak, pasang PerisaiKids: <b>perisaikids.ktlabs.my/pasang</b></li>
+      <li>Buka app dan ikut langkah. Di skrin <b>Log masuk akaun ibu bapa</b>, masukkan <b>emel</b> dan <b>kata laluan</b> akaun ini${S.user?.email ? ` (<b>${esc(S.user.email)}</b>)` : ''}, serta <b>nama telefon</b>.</li>
+      <li>Tekan <b>Sambung</b>. Telefon akan muncul di sini.</li></ol>
     <a class="cta" href="/pasang/?ok=1" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Buka panduan pasang</a>
-    <div style="border-top:1px solid #E2E8F0;margin:4px 0 0;padding-top:14px;font-weight:700;color:#1E1B4B;font-size:15px">Peranti anak jauh dari anda?</div>
-    <p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Jana kod 6 digit dan hantar melalui WhatsApp. Di peranti anak, tekan <b>Guna kod pengaktifan</b> dan masukkan kod. Tak perlu emel dan kata laluan anda.</p>
-    <form id="inviteform" style="display:flex;flex-direction:column;gap:12px"><div class="field"><label for="ivn">Nama peranti</label><input id="ivn" placeholder="Contoh: Peranti Abbas" maxlength="30"></div><button class="cta" type="submit" style="background:#EEF2FF;color:#3730A3">Jana kod</button></form>`;
+    <div style="border-top:1px solid #E2E8F0;margin:4px 0 0;padding-top:14px;font-weight:700;color:#1E1B4B;font-size:15px">Telefon anak jauh dari anda?</div>
+    <p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Jana kod 6 digit dan hantar melalui WhatsApp. Di telefon anak, tekan <b>Guna kod pengaktifan</b> dan masukkan kod. Tak perlu emel dan kata laluan anda.</p>
+    <form id="inviteform" style="display:flex;flex-direction:column;gap:12px"><div class="field"><label for="ivn">Nama telefon</label><input id="ivn" placeholder="Contoh: Telefon Abbas" maxlength="30"></div><button class="cta" type="submit" style="background:#EEF2FF;color:#3730A3">Jana kod</button></form>`;
   }
-  if (m === 'pair') inner = `<h2>Sambung dengan kod</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>Peranti anak baru:</b> masa pemasangan, tekan <b>Guna kod pengaktifan</b>.<br><b>Peranti yang dah dipasang:</b> buka PerisaiKids › masukkan PIN › <b>Tetapan › Sambung ke dashboard</b>.<br>Anak boleh hantar kod kepada anda melalui WhatsApp, jadi peranti tak perlu berada dekat dengan anda.<br><b>PC Windows:</b> kod dipaparkan sendiri selepas PerisaiKids dipasang (atau klik kanan ikon PerisaiKids di bawah kanan skrin).<br>Masukkan kod 6 digit yang dipaparkan.</p><div class="info" style="font-size:13px">Selepas disambung, PIN lama pada peranti digantikan dengan <b>PIN keluarga (${esc(S.family?.pin || '')})</b>, dan tetapan app hanya dibuka dengan <b>kata laluan utama</b>.</div>
+  if (m === 'pair') inner = `<h2>Sambung dengan kod</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>Telefon anak baru:</b> masa pemasangan, tekan <b>Guna kod pengaktifan</b>.<br><b>Telefon yang dah dipasang:</b> buka PerisaiKids › masukkan PIN › <b>Tetapan › Sambung ke dashboard</b>.<br>Anak boleh hantar kod kepada anda melalui WhatsApp, jadi telefon tak perlu berada dekat dengan anda.<br><b>PC Windows:</b> kod dipaparkan sendiri selepas PerisaiKids dipasang (atau klik kanan ikon PerisaiKids di bawah kanan skrin).<br>Masukkan kod 6 digit yang dipaparkan.</p><div class="info" style="font-size:13px">Selepas disambung, PIN lama pada telefon digantikan dengan <b>PIN keluarga (${esc(S.family?.pin || '')})</b>, dan tetapan app hanya dibuka dengan <b>kata laluan utama</b>.</div>
     <form id="pairform" style="display:flex;flex-direction:column;gap:12px"><div class="field"><label for="pc">Kod 6 digit</label><input id="pc" class="pin" style="width:100%" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>
-    <div class="field"><label for="pn">Nama peranti / PC</label><input id="pn" placeholder="Contoh: Peranti Abbas atau PC bilik" maxlength="30"></div><button class="cta" type="submit">Sambung</button></form>`;
+    <div class="field"><label for="pn">Nama telefon / PC</label><input id="pn" placeholder="Contoh: Telefon Abbas atau PC bilik" maxlength="30"></div><button class="cta" type="submit">Sambung</button></form>`;
   // What a pause opens: by default every app except those on the Blocked list.
   const keep = S.pkeep !== false;
   const choice = (v, on, title, sub) => `<button type="button" data-pkeep="${v}" aria-pressed="${on}" style="display:flex;align-items:flex-start;gap:12px;width:100%;text-align:left;padding:14px;border-radius:14px;cursor:pointer;font:inherit;
@@ -1395,35 +1395,35 @@ function modalView() {
     ${choice(1, keep, 'Semua app kecuali yang Disekat <span style="font-size:11px;font-weight:600;color:#15803D;background:#DCFCE7;border-radius:999px;padding:2px 8px;margin-left:4px">Disyorkan</span>', 'Had masa dan jadual dibuka. App dalam senarai Disekat kekal disekat.')}
     ${choice(0, !keep, 'Semua app, termasuk yang Disekat', 'Semua sekatan app dibuka buat sementara.')}</div>`;
   const opts = (attr) => `<div class="opts"><button ${attr}="30">30 minit</button><button ${attr}="60">1 jam</button><button ${attr}="120">2 jam</button><button ${attr}="-1">Sehingga ON semula</button></div>`;
-  if (m === 'paired') inner = `<h2>Peranti disambung ✓</h2>
-    <div class="info" style="font-size:15px">Mulai sekarang, peranti ini guna:<br>• <b>PIN keluarga: ${esc(S.family?.pin || '')}</b> (PIN lama pada peranti tidak lagi berfungsi)<br>• <b>Kata laluan utama</b> = kata laluan akaun dashboard ini, untuk buka tetapan PerisaiKids dan buang app</div>
+  if (m === 'paired') inner = `<h2>Telefon disambung ✓</h2>
+    <div class="info" style="font-size:15px">Mulai sekarang, telefon ini guna:<br>• <b>PIN keluarga: ${esc(S.family?.pin || '')}</b> (PIN lama pada telefon tidak lagi berfungsi)<br>• <b>Kata laluan utama</b> = kata laluan akaun dashboard ini, untuk buka tetapan PerisaiKids dan buang app</div>
     <p style="margin:0;color:#475569;font-size:13px;line-height:1.5">PIN keluarga sentiasa boleh dilihat dan ditukar di Akaun.</p><button class="cta" data-close>Faham</button>`;
   if (m === 'extra') { const st = d?.status || {}, lim = st.limitMin || 0, used = st.usedMin || 0;
     inner = `<h2>Masa skrin hari ini · ${esc(d?.name)}</h2>
     ${lim ? `<div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b>${fmt(lim)}</b><span>Had hari ini</span></div><div><b>${fmt(used)}</b><span>Digunakan</span></div><div><b style="color:${lim - used > 0 ? '#15803D' : '#DC2626'}">${fmt(Math.max(0, lim - used))}</b><span>Baki</span></div></div>`
-      : '<div class="info" style="font-size:13px">Had masa skrin sehari belum ON untuk peranti ini. Hidupkan di <b>Peraturan app</b>.</div>'}
+      : '<div class="info" style="font-size:13px">Had masa skrin sehari belum ON untuk telefon ini. Hidupkan di <b>Peraturan app</b>.</div>'}
     ${timeBtns('extra')}<span class="sub">Untuk hari ini sahaja. Semua app dikira kecuali app penting dan Dibenarkan; app Disekat kekal tertutup.</span>`; }
   if (m === 'limitsall') { const sel = selected();
     if (!S.wkAll) { const c = sel[0]?.status?.cfg || {}; S.wkAll = Array.isArray(c.wk) && c.wk.length === 7 ? [...c.wk] : Array(7).fill(c.lim ?? 120); S.onAll = c.entOn !== false; S.wkAllMode = null; S.wkAllWe = null; S.wkAllPick = null; }
-    inner = `<h2>Had masa · ${sel.length} peranti</h2>
+    inner = `<h2>Had masa · ${sel.length} telefon</h2>
       <p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${esc(sel.map((x) => x.name).join(', '))}</p>
       <div class="wk-box"><div class="wk-row"><div class="wk-l"><b>Had sehari</b><span>${S.onAll ? 'Semua app dikira kecuali penting dan Dibenarkan' : 'Tiada had masa skrin'}</span></div><button class="sw" role="switch" aria-label="Had sehari" aria-checked="${S.onAll}" data-lonall><i></i></button></div></div>
       ${S.onAll ? weekEditor('wkAll') : ''}
-      <button class="cta stick" data-wadone>Simpan &amp; hantar ke ${sel.length} peranti</button>
-      <span class="sub" style="text-align:center">App Disekat dan Dibenarkan setiap peranti tidak berubah.</span>`; }
-  if (m === 'extraall') { const n = selected().length; inner = `<h2>Masa hari ini · ${n} peranti</h2>
-    <p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Beri bonus atau kurangkan masa skrin setiap peranti yang dipilih, untuk <b>hari ini sahaja</b>. Had harian asal digunakan semula esok.</p>
-    <div class="wheelbox">${wheel()}<button class="cta" data-wapply>Guna pada ${n} peranti</button></div><span class="sub">Semua app dikira kecuali app penting dan Dibenarkan. App Disekat kekal tertutup, dan peranti yang dikunci kekal dikunci.</span>`; }
+      <button class="cta stick" data-wadone>Simpan &amp; hantar ke ${sel.length} telefon</button>
+      <span class="sub" style="text-align:center">App Disekat dan Dibenarkan setiap telefon tidak berubah.</span>`; }
+  if (m === 'extraall') { const n = selected().length; inner = `<h2>Masa hari ini · ${n} telefon</h2>
+    <p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Beri bonus atau kurangkan masa skrin setiap telefon yang dipilih, untuk <b>hari ini sahaja</b>. Had harian asal digunakan semula esok.</p>
+    <div class="wheelbox">${wheel()}<button class="cta" data-wapply>Guna pada ${n} telefon</button></div><span class="sub">Semua app dikira kecuali app penting dan Dibenarkan. App Disekat kekal tertutup, dan telefon yang dikunci kekal dikunci.</span>`; }
   if (m === 'all') { const sel = selected(), ds = S.devices, off = sel.length ? '' : ' disabled';
     const mode = (attr, icon, color, bg, title, sub) => `<button class="am-mode" ${attr}${off}><span class="am-mi" style="background:${bg}">${ico(icon, color, 22)}</span><b>${title}</b><small>${sub}</small></button>`;
     const row = (attr, icon, color, title, sub) => `<button class="li" ${attr}${off}><span class="fl-ic" style="background:${color}14">${ico(icon, color, 20)}</span><span class="t"><b>${title}</b><span>${sub}</span></span>${ico('chev', '#94A3B8', 18)}</button>`;
     inner = `<h2>Semua peranti</h2>
     <div class="card" style="gap:10px;padding:14px;background:#F8FAFC;box-shadow:none;border:1px solid #EEF0F6">
-      <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">${sel.length} daripada ${ds.length} peranti dipilih</b><button class="link" style="min-height:32px;font-size:13px;padding:0" data-selall>${sel.length === ds.length ? 'Kosongkan' : 'Pilih semua'}</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">${sel.length} daripada ${ds.length} telefon dipilih</b><button class="link" style="min-height:32px;font-size:13px;padding:0" data-selall>${sel.length === ds.length ? 'Kosongkan' : 'Pilih semua'}</button></div>
       <div class="sch-chips">${ds.map((x) => `<button aria-pressed="${sel.includes(x)}" data-sel="${x.id}">${sel.includes(x) ? '✓ ' : ''}${esc(x.name)}</button>`).join('')}</div></div>
-    <b class="am-h">Mod peranti</b>
+    <b class="am-h">Mod telefon</b>
     <div class="am-modes">
-      ${mode('data-modal="lockall"', 'lock', '#fff', '#1E1B4B', 'Kunci', 'peranti dikunci')}
+      ${mode('data-modal="lockall"', 'lock', '#fff', '#1E1B4B', 'Kunci', 'telefon dikunci')}
       ${mode('data-cmdall="normal"', 'set', '#fff', '#4F46E5', 'Ikut peraturan', 'had &amp; jadual')}
       ${mode('data-modal="pauseall"', 'unlock', '#fff', '#D97706', 'Bebas', 'kecuali Disekat')}
     </div>
@@ -1433,31 +1433,31 @@ function modalView() {
       ${row('data-modal="limitsall"', 'hour', '#4338CA', 'Had masa', 'Had sehari dan jadual mingguan')}
       ${row('data-modal="extraall"', 'time', '#0891B2', 'Masa hari ini', 'Beri bonus atau kurangkan masa')}
       ${row('data-sched="all"', 'cal', '#7C3AED', 'Jadual', 'Waktu tidur, sekolah, belajar')}
-      ${row('data-modal="netall"', 'web', '#DC2626', 'Internet', 'Matikan atau hidupkan internet peranti dipilih')}
+      ${row('data-modal="netall"', 'web', '#DC2626', 'Internet', 'Matikan atau hidupkan internet telefon dipilih')}
     </div>
     <span class="sub" style="text-align:center">${ico('web', '#15803D', 14)} Penapis web keluarga sentiasa ON</span>`; }
   if (m === 'pause') inner = `<h2>Mod Bebas · ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Penapis web keluarga kekal ON.</p>${pick}<b style="font-size:14px">Sekatan ON semula secara automatik selepas:</b>${opts('data-pause')}`;
-  const lockTxt = 'Semua app ditutup kecuali panggilan, SMS dan app Dibenarkan. Boleh dibuka dari dashboard, atau dengan PIN ibu bapa di peranti (30 minit). Kunci dibuka secara automatik selepas:';
+  const lockTxt = 'Semua app ditutup kecuali panggilan, SMS dan app Dibenarkan. Boleh dibuka dari dashboard, atau dengan PIN ibu bapa di telefon (30 minit). Kunci dibuka secara automatik selepas:';
   if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${lockTxt}</p>${opts('data-lock')}`;
   const selNames = selected().map((x) => esc(x.name)).join(', ');
-  if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${lockTxt}</p>${opts('data-lockall')}`;
-  if (m === 'pauseall') inner = `<h2>Mod Bebas · ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. Penapis web keluarga kekal ON.</p>${pick}<b style="font-size:14px">Sekatan ON semula secara automatik selepas:</b>${opts('data-pauseall')}`;
+  if (m === 'lockall') inner = `<h2>Kunci ${selected().length} telefon</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${lockTxt}</p>${opts('data-lockall')}`;
+  if (m === 'pauseall') inner = `<h2>Mod Bebas · ${selected().length} telefon</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. Penapis web keluarga kekal ON.</p>${pick}<b style="font-size:14px">Sekatan ON semula secara automatik selepas:</b>${opts('data-pauseall')}`;
   if (m === 'weboff') inner = `<h2>Matikan penapis web keluarga</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Hanya pada <b>${esc(d?.name)}</b>. Pilih tempoh (penapis ON semula sendiri), atau biarkan OFF sehingga anda tekan <b>Web ON</b>. Masukkan kata laluan utama untuk sahkan.</p>
     <form id="webform" style="display:flex;flex-direction:column;gap:12px"><div class="field"><label for="wp">Kata laluan utama</label><input id="wp" type="password" autocomplete="current-password" required></div>
     <div class="opts" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button type="submit" data-webmin="15">15 min</button><button type="submit" data-webmin="30">30 min</button><button type="submit" data-webmin="60">1 jam</button></div>
     <button type="submit" data-webmin="${WEB_FOREVER}" style="min-height:48px;border-radius:14px;font-weight:700;font-size:15px;background:#fff;border:1.5px solid #C7D2FE;color:#3730A3;font-family:inherit;cursor:pointer">Sehingga saya ON semula</button></form>`;
-  if (m === 'netall') inner = `<h2>Internet · ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Semua app di peranti dipilih tiada internet, termasuk WhatsApp. Panggilan telefon &amp; SMS biasa masih boleh, dan anda masih boleh kawal peranti itu. Perlukan PerisaiKids v1.0.76.</p>
+  if (m === 'netall') inner = `<h2>Internet · ${selected().length} telefon</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Semua app di telefon dipilih tiada internet, termasuk WhatsApp. Panggilan telefon &amp; SMS biasa masih boleh, dan anda masih boleh kawal telefon itu. Perlukan PerisaiKids v1.0.76.</p>
     <b style="font-size:14px">Matikan internet selama:</b>
     <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[[15, '15 min'], [30, '30 min'], [60, '1 jam'], [120, '2 jam']].map(([v, l]) => `<button data-netall="${v}">${l}</button>`).join('')}</div>
     <button data-netall="0" style="min-height:48px;border-radius:14px;font-weight:700;font-size:15px;background:#fff;border:1.5px solid #FCA5A5;color:#B91C1C;font-family:inherit;cursor:pointer">Sehingga saya ON semula</button>
     <button data-netall="on" style="min-height:48px;border-radius:14px;font-weight:700;font-size:15px;background:#DCFCE7;border:0;color:#14532D;font-family:inherit;cursor:pointer">🌐 Hidupkan semula internet</button>`;
-  if (m === 'netoff') inner = `<h2>Matikan internet</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Semua app di <b>${esc(d?.name)}</b> tiada internet, termasuk WhatsApp. Panggilan telefon &amp; SMS biasa masih boleh, dan anda masih boleh kawal peranti ini.</p>
+  if (m === 'netoff') inner = `<h2>Matikan internet</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Semua app di <b>${esc(d?.name)}</b> tiada internet, termasuk WhatsApp. Panggilan telefon &amp; SMS biasa masih boleh, dan anda masih boleh kawal telefon ini.</p>
     <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[[15, '15 min'], [30, '30 min'], [60, '1 jam'], [120, '2 jam']].map(([v, l]) => `<button data-netoff="${v}" data-id="${d?.id}">${l}</button>`).join('')}</div>
     <button data-netoff="0" data-id="${d?.id}" style="min-height:48px;border-radius:14px;font-weight:700;font-size:15px;background:#fff;border:1.5px solid #FCA5A5;color:#B91C1C;font-family:inherit;cursor:pointer">Sehingga saya ON semula</button>`;
-  if (m === 'rename') inner = `<h2>Tukar nama</h2><form id="renameform" style="display:flex;flex-direction:column;gap:12px"><div class="field"><label for="rn">Nama peranti</label><input id="rn" value="${esc(d?.name)}" maxlength="30" required></div><button class="cta" type="submit">Simpan</button></form>`;
-  if (m === 'remove') inner = `<h2>Benarkan buang PerisaiKids</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Selepas ini, PerisaiKids boleh dibuang dari <b>${esc(d?.name)}</b> dalam masa 10 minit (Tetapan › Buang PerisaiKids). Peranti perlu ada internet.</p>
+  if (m === 'rename') inner = `<h2>Tukar nama</h2><form id="renameform" style="display:flex;flex-direction:column;gap:12px"><div class="field"><label for="rn">Nama telefon</label><input id="rn" value="${esc(d?.name)}" maxlength="30" required></div><button class="cta" type="submit">Simpan</button></form>`;
+  if (m === 'remove') inner = `<h2>Benarkan buang PerisaiKids</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Selepas ini, PerisaiKids boleh dibuang dari <b>${esc(d?.name)}</b> dalam masa 10 minit (Tetapan › Buang PerisaiKids). Telefon perlu ada internet.</p>
     <form id="removeform" style="display:flex;flex-direction:column;gap:12px"><div class="field"><label for="mp">Kata laluan utama</label><input id="mp" type="password" autocomplete="current-password" required></div><button class="cta" style="background:#B91C1C" type="submit">Benarkan 10 minit</button></form>`;
-  if (m === 'unpair') inner = `<h2>Putuskan ${esc(d?.name)}?</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Peranti ini tidak lagi dikawal dari dashboard. Perlindungan pada peranti tetap berjalan dengan tetapan terakhir.</p><button class="cta" style="background:#B91C1C" data-unpair>Putuskan</button>`;
+  if (m === 'unpair') inner = `<h2>Putuskan ${esc(d?.name)}?</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Telefon ini tidak lagi dikawal dari dashboard. Perlindungan pada telefon tetap berjalan dengan tetapan terakhir.</p><button class="cta" style="background:#B91C1C" data-unpair>Putuskan</button>`;
   if (m === 'master') inner = `<h2>Tukar kata laluan utama</h2><form id="masterform" style="display:flex;flex-direction:column;gap:12px">
     <div class="field"><label for="op">Kata laluan sekarang</label><input id="op" type="password" autocomplete="current-password" required></div>
     <div class="field"><label for="nw">Kata laluan baru</label><input id="nw" type="password" autocomplete="new-password" minlength="8" required><small>Sekurang-kurangnya 8 aksara.</small></div>
@@ -1545,14 +1545,14 @@ document.addEventListener('submit', async (e) => {
     if (id === 'pinform') {
       const v = $('#np').value.trim();
       if (!/^\d{4,6}$/.test(v)) return toast('PIN mesti 4 hingga 6 nombor');
-      await setFamilyPin(v); S.tab = S.kid ? 'kid' : 'home'; render(); toast('PIN keluarga disimpan dan dihantar ke semua peranti');
+      await setFamilyPin(v); S.tab = S.kid ? 'kid' : 'home'; render(); toast('PIN keluarga disimpan dan dihantar ke semua telefon');
     }
     if (id === 'allowform') {
       const h = cleanHost($('#allowin').value);
       if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h)) return toast('Masukkan alamat laman yang betul, contoh: sekolahku.edu.my');
       const list = [...new Set([...(S.family?.webAllow || []), h])].slice(0, 50);
       await saveAllow(list); render();
-      return toast(`${h} dibenarkan di semua peranti`);
+      return toast(`${h} dibenarkan di semua telefon`);
     }
     if (id === 'inviteform') {
       const inv = { ...(S.family?.invites || {}) };
@@ -1572,14 +1572,14 @@ document.addEventListener('submit', async (e) => {
       const min = +(e.submitter?.dataset.webmin || 15);
       await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(S.user.email, $('#wp').value));
       S.modal = null; render();
-      await sendCmd(S.kid, 'web', { min }, min >= WEB_FOREVER ? 'Penapis web keluarga OFF sehingga anda tekan Web ON' : `Penapis web keluarga OFF ${min} minit pada peranti ini`);
+      await sendCmd(S.kid, 'web', { min }, min >= WEB_FOREVER ? 'Penapis web keluarga OFF sehingga anda tekan Web ON' : `Penapis web keluarga OFF ${min} minit pada telefon ini`);
     }
     if (id === 'renameform') { await updateDoc(devRef(S.kid), { name: $('#rn').value.trim() }); S.modal = null; render(); }
     if (id === 'removeform') {
       await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(S.user.email, $('#mp').value));
       await syncMaster(auth.currentUser, $('#mp').value, false);
       S.modal = null; render();
-      await sendCmd(S.kid, 'allowRemove', {}, 'Dibenarkan 10 minit. Buang PerisaiKids dari Tetapan dalam app pada peranti anak.');
+      await sendCmd(S.kid, 'allowRemove', {}, 'Dibenarkan 10 minit. Buang PerisaiKids dari Tetapan dalam app pada telefon anak.');
     }
     if (id === 'masterform') {
       const nw = $('#nw').value;
@@ -1587,7 +1587,7 @@ document.addEventListener('submit', async (e) => {
       await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(S.user.email, $('#op').value));
       await updatePassword(auth.currentUser, nw);
       await syncMaster(auth.currentUser, nw, false);
-      S.modal = null; render(); toast('Kata laluan utama ditukar untuk semua peranti');
+      S.modal = null; render(); toast('Kata laluan utama ditukar untuk semua telefon');
     }
   } catch (err) { toast(err.code ? errMsg(err) : err.message); }
 });
@@ -1626,17 +1626,17 @@ document.addEventListener('click', async (e) => {
   if (d.tab) { S.tab = d.tab; if (d.tab !== 'kid') S.kid = d.tab === 'home' ? null : S.kid; window.scrollTo(0, 0); return render(); }
   if (d.rules) { openRules(d.rules); return render(); }
   if (d.ring) { const stop = d.ring === 'stop';
-    return sendCmd(d.id, 'ring', { stop }, stop ? '✓ Arahan henti bunyi dihantar' : '🔔 Peranti akan berbunyi dalam beberapa saat (sehingga 5 minit)'); }
+    return sendCmd(d.id, 'ring', { stop }, stop ? '✓ Arahan henti bunyi dihantar' : '🔔 Telefon akan berbunyi dalam beberapa saat (sehingga 5 minit)'); }
   if (d.limits) { S.kid = d.limits; S.tab = 'limits'; window.scrollTo(0, 0); return render(); }
   if (d.rulesalw) { openRules(d.rulesalw); S.rd.tab = 'alw'; return render(); }
   if ('lon' in d && S.kid) { const c = S.devices.find((x) => x.id === S.kid)?.status?.cfg || {}; const on = c.entOn === false; S.modal = null;
-    if (c) c.entOn = on; render(); return sendRules(S.kid, { entOn: on }, on ? '✓ Had sehari ON dan dihantar ke peranti' : '✓ Had sehari OFF dan dihantar ke peranti'); }
+    if (c) c.entOn = on; render(); return sendRules(S.kid, { entOn: on }, on ? '✓ Had sehari ON dan dihantar ke telefon' : '✓ Had sehari OFF dan dihantar ke telefon'); }
   if (d.tstep) { S.td = Math.max(0, Math.min(720, (S.td || 0) + +d.tstep)); return render(); }
   if ('tdone' in d && S.kid) { const dv = S.devices.find((x) => x.id === S.kid), st = dv?.status || {}; const v = S.wv || 0, nl = Math.max(0, (st.limitMin || 0) + v); S.modal = null; S.wv = null; render();
     if (v > 0 && bonusOpens(dv)) return sendCmd(S.kid, 'pause', { min: v, keep: true }, `✓ ${wLabel(v)}: app dibuka sekarang selama ${fmt(v)}, kemudian ditutup semula`);
     return sendCmd(S.kid, 'extra', { min: v, day: new Date().toISOString().slice(0, 10) }, `✓ ${wLabel(v)} · had hari ini jadi ${fmt(nl)}`); }
   if ('wapply' in d) { const v = S.wv || 0, ds = selected(), n = ds.length; S.modal = null; S.wv = null; render();
-    if (!n) return toast('Tandakan sekurang-kurangnya satu peranti');
+    if (!n) return toast('Tandakan sekurang-kurangnya satu telefon');
     // Phones in a schedule or locked get the minutes as Mod Bebas now; the others get bonus on today's limit.
     try {
       const b = writeBatch(db), at = Date.now(), day = new Date().toISOString().slice(0, 10);
@@ -1646,7 +1646,7 @@ document.addEventListener('click', async (e) => {
         else b.update(devRef(x.id), { 'cmd.extra': { min: v, day, n: nonce(), at } });
       });
       await b.commit(); wake(ds.map((x) => x.id));
-      toast(`✓ ${wLabel(v)} untuk ${n} peranti` + (opened ? ` · ${opened} dibuka sekarang (jadual/Kunci aktif)` : ' (hari ini sahaja)'));
+      toast(`✓ ${wLabel(v)} untuk ${n} telefon` + (opened ? ` · ${opened} dibuka sekarang (jadual/Kunci aktif)` : ' (hari ini sahaja)'));
     } catch (err) { toast(errMsg(err)); }
     return; }
   if (d.wkpick) { const [k, i] = d.wkpick.split(':'), j = +i, pk = S[k + 'Pick'] || [weekOrder()[0]], ord = weekOrder();
@@ -1680,21 +1680,21 @@ document.addEventListener('click', async (e) => {
         b.update(devRef(id), { 'cmd.rules': { ent: pick('ent'), blk: pick('blk'), alw: pick('alw'), lim: wk[0], entOn: on, all: true, wk, n: nonce(), at } });
       });
       await b.commit(); wake(ids);
-      toast(on ? `✓ Had masa (${weekText({ wk })}) dihantar ke ${ids.length} peranti` : `✓ Had sehari OFF pada ${ids.length} peranti`);
+      toast(on ? `✓ Had masa (${weekText({ wk })}) dihantar ke ${ids.length} telefon` : `✓ Had sehari OFF pada ${ids.length} telefon`);
     } catch (err) { toast(errMsg(err)); }
     return;
   }
   if ('wsame' in d) { S.wk = Array(7).fill(S.wk[0]); return render(); }
   if ('wdone' in d && S.kid) { const wk = [...S.wk]; S.modal = null; S.wk = null; render();
-    return sendRules(S.kid, { wk, lim: wk[0] }, '✓ Jadual mingguan dihantar ke peranti'); }
+    return sendRules(S.kid, { wk, lim: wk[0] }, '✓ Jadual mingguan dihantar ke telefon'); }
   if ('rulesall' in d) { S.modal = null; openRulesMany(selected().map((x) => x.id)); return render(); }
   if (d.sched !== undefined) { S.modal = null; openSched(d.sched === 'all' ? selected().map((x) => x.id) : [d.sched]); return render(); }
   if (S.sd && S.tab === 'sched') {
-    const D = S.sd, n = () => `${D.ids.length} peranti`;
+    const D = S.sd, n = () => `${D.ids.length} telefon`;
     if (d.sdev) {
       const on = D.ids.includes(d.sdev);
       D.ids = on ? D.ids.filter((x) => x !== d.sdev) : [...D.ids, d.sdev]; render();
-      if (!on) { const nm = S.devices.find((x) => x.id === d.sdev)?.name || 'peranti'; return sendSched([d.sdev], `✓ Jadual dihantar ke ${nm}`); }
+      if (!on) { const nm = S.devices.find((x) => x.id === d.sdev)?.name || 'telefon'; return sendSched([d.sdev], `✓ Jadual dihantar ke ${nm}`); }
       return;
     }
     if (d.son) { const r = D.list[+d.son]; r.on = !r.on; render(); return sendSched(D.ids, `✓ ${schName(r)} ${r.on ? 'ON' : 'OFF'} pada ${n()}`); }
@@ -1729,7 +1729,7 @@ document.addEventListener('click', async (e) => {
       return render();
     }
     if (R.multi && d.rcat !== undefined) {
-      if (!R.ids.length) return toast('Tandakan sekurang-kurangnya satu peranti');
+      if (!R.ids.length) return toast('Tandakan sekurang-kurangnya satu telefon');
       const k = R.sel.size, ids = [...R.ids];
       ids.forEach((id) => R.sel.forEach((p) => { if (d.rcat) R.cats[id][p] = d.rcat; else delete R.cats[id][p]; }));
       R.sel.clear(); R.saving = true; render();
@@ -1741,7 +1741,7 @@ document.addEventListener('click', async (e) => {
           b.update(devRef(id), { 'cmd.rules': { ent: pick('ent'), blk: pick('blk'), alw: pick('alw'), lim: c.lim ?? 60, entOn: c.entOn !== false, all: true, n: nonce(), at } });
         });
         await b.commit(); wake(ids);
-        toast(`✓ ${k} app dipindah ke ${d.rcat ? CAT[d.rcat][0] : 'Ikut had'} pada ${ids.length} peranti`);
+        toast(`✓ ${k} app dipindah ke ${d.rcat ? CAT[d.rcat][0] : 'Ikut had'} pada ${ids.length} telefon`);
       } catch (err) { toast(errMsg(err)); }
       R.saving = false; return render();
     }
@@ -1759,15 +1759,15 @@ document.addEventListener('click', async (e) => {
       R.saving = false; R.dirty = false; render();
     };
     if (d.rcat !== undefined) { R.sel.forEach((p) => { if (d.rcat) R.cat[p] = d.rcat; else delete R.cat[p]; }); const k = R.sel.size; R.sel.clear();
-      return saveRules(`✓ ${k} app dipindah ke ${d.rcat ? CAT[d.rcat][0] : 'Ikut had'} dan dihantar ke peranti`); }
-    if (d.rlim) { R.lim = +d.rlim; return saveRules('✓ Had masa skrin ' + fmt(R.lim) + ' sehari dihantar ke peranti'); }
-    if ('rent' in d) { R.entOn = !R.entOn; return saveRules(R.entOn ? '✓ Had masa skrin ON dan dihantar ke peranti' : '✓ Had masa skrin OFF dan dihantar ke peranti'); }
+      return saveRules(`✓ ${k} app dipindah ke ${d.rcat ? CAT[d.rcat][0] : 'Ikut had'} dan dihantar ke telefon`); }
+    if (d.rlim) { R.lim = +d.rlim; return saveRules('✓ Had masa skrin ' + fmt(R.lim) + ' sehari dihantar ke telefon'); }
+    if ('rent' in d) { R.entOn = !R.entOn; return saveRules(R.entOn ? '✓ Had masa skrin ON dan dihantar ke telefon' : '✓ Had masa skrin OFF dan dihantar ke telefon'); }
   }
   if (d.kid) { S.kid = d.kid; S.tab = 'kid'; window.scrollTo(0, 0); return render(); }
   if (d.qmodal) { S.kid = d.id; S.modal = d.qmodal; S.wv = null; S.wk = null; render(); setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
   if (d.quick) {
     S.kid = d.id;
-    if (d.quick === 'unlock') return sendCmd(d.id, 'lock', { min: 0 }, 'Kunci peranti dibuka');
+    if (d.quick === 'unlock') return sendCmd(d.id, 'lock', { min: 0 }, 'Kunci telefon dibuka');
     if (d.quick === 'normal') {
       const at = Date.now();
       try {
@@ -1820,18 +1820,18 @@ document.addEventListener('click', async (e) => {
   if (d.pause) { const m = +d.pause; S.modal = null; render(); return sendCmd(S.kid, 'pause', { min: m, keep: S.pkeep !== false }, pmsg(m, '')); }
   if (d.cmd === 'resume') return sendCmd(S.kid, 'pause', { min: 0 }, 'Sekatan aplikasi ON semula');
   if (d.cmd === 'webon') return sendCmd(S.kid, 'web', { min: 0 }, 'Penapis web keluarga ON semula');
-  if (d.pauseall) { const m = +d.pauseall; S.modal = null; render(); return sendCmdAll('pause', { min: m, keep: S.pkeep !== false }, pmsg(m, ' pada peranti dipilih')); }
-  if (d.lock) { const m = +d.lock; S.modal = null; render(); return sendCmd(S.kid, 'lock', { min: m }, m < 0 ? 'Peranti dikunci sehingga anda buka' : `Peranti dikunci ${m} minit`); }
-  if (d.lockall) { const m = +d.lockall; S.modal = null; render(); return sendCmdAll('lock', { min: m }, m < 0 ? 'Peranti dipilih dikunci sehingga anda buka' : `Peranti dipilih dikunci ${m} minit`); }
-  if (d.cmd === 'unlock') return sendCmd(S.kid, 'lock', { min: 0 }, 'Kunci peranti dibuka');
+  if (d.pauseall) { const m = +d.pauseall; S.modal = null; render(); return sendCmdAll('pause', { min: m, keep: S.pkeep !== false }, pmsg(m, ' pada telefon dipilih')); }
+  if (d.lock) { const m = +d.lock; S.modal = null; render(); return sendCmd(S.kid, 'lock', { min: m }, m < 0 ? 'Telefon dikunci sehingga anda buka' : `Telefon dikunci ${m} minit`); }
+  if (d.lockall) { const m = +d.lockall; S.modal = null; render(); return sendCmdAll('lock', { min: m }, m < 0 ? 'Telefon dipilih dikunci sehingga anda buka' : `Telefon dipilih dikunci ${m} minit`); }
+  if (d.cmd === 'unlock') return sendCmd(S.kid, 'lock', { min: 0 }, 'Kunci telefon dibuka');
   if (d.okseen) { try { localStorage.setItem('pk_ok_seen', d.okseen); } catch {} return render(); }
   if (d.copyinv) { try { await navigator.clipboard.writeText(d.copyinv); toast('Kod disalin'); } catch { toast('Kod: ' + d.copyinv); } return; }
   if (d.delinv) { const inv = { ...(S.family?.invites || {}) }; delete inv[d.delinv]; await updateDoc(doc(db, 'families', S.user.uid), { invites: inv }); S.modal = null; render(); return toast('Kod dibatalkan'); }
   if (d.netall !== undefined) { const v = d.netall; S.modal = null; render();
-    if (v === 'on') return sendCmdAll('netcut', { stop: true }, '🌐 Internet dihidupkan semula untuk peranti dipilih');
-    const m = +v; return sendCmdAll('netcut', { off: true, min: m }, m ? `🚫 Internet dimatikan ${m >= 60 ? m / 60 + ' jam' : m + ' minit'} untuk peranti dipilih` : '🚫 Internet dimatikan sehingga anda ON semula'); }
+    if (v === 'on') return sendCmdAll('netcut', { stop: true }, '🌐 Internet dihidupkan semula untuk telefon dipilih');
+    const m = +v; return sendCmdAll('netcut', { off: true, min: m }, m ? `🚫 Internet dimatikan ${m >= 60 ? m / 60 + ' jam' : m + ' minit'} untuk telefon dipilih` : '🚫 Internet dimatikan sehingga anda ON semula'); }
   if (d.cmdall && S.modal) { S.modal = null; render(); }
-  if (d.cmdall === 'unlock') return sendCmdAll('lock', { min: 0 }, 'Kunci peranti dipilih dibuka');
+  if (d.cmdall === 'unlock') return sendCmdAll('lock', { min: 0 }, 'Kunci telefon dipilih dibuka');
   // Back to normal: lock off and app restrictions on again, in one go.
   if (d.cmdall === 'normal') {
     const ids = selected().map((x) => x.id), at = Date.now();
@@ -1839,19 +1839,19 @@ document.addEventListener('click', async (e) => {
       const b = writeBatch(db);
       ids.forEach((id) => b.update(devRef(id), { 'cmd.lock': { min: 0, n: nonce(), at }, 'cmd.pause': { min: 0, n: nonce(), at } }));
       await b.commit(); wake(ids);
-      toast(`✓ ${ids.length} peranti kini ikut peraturan semula`);
+      toast(`✓ ${ids.length} telefon kini ikut peraturan semula`);
     } catch (err) { toast(errMsg(err)); }
     return;
   }
-  if (d.cmdall === 'resume') return sendCmdAll('pause', { min: 0 }, 'Sekatan aplikasi ON semula pada peranti dipilih');
-  if (d.cmd === 'relock') return sendCmd(S.kid, 'relock', {}, 'Peranti dikunci semula');
+  if (d.cmdall === 'resume') return sendCmdAll('pause', { min: 0 }, 'Sekatan aplikasi ON semula pada telefon dipilih');
+  if (d.cmd === 'relock') return sendCmd(S.kid, 'relock', {}, 'Telefon dikunci semula');
   if (d.extra && S.modal) { S.modal = null; render(); }
   const tText = (v) => (v > 0 ? '+' : '−') + (Math.abs(v) === 60 ? '1 jam' : Math.abs(v) + ' min');
   if (d.extraall) { const n = selected().length, v = +d.extraall; S.modal = null; render();
-    return sendCmdAll('extra', { min: v, day: new Date().toISOString().slice(0, 10) }, `✓ ${tText(v)} masa skrin untuk ${n} peranti (hari ini sahaja)`); }
+    return sendCmdAll('extra', { min: v, day: new Date().toISOString().slice(0, 10) }, `✓ ${tText(v)} masa skrin untuk ${n} telefon (hari ini sahaja)`); }
   if (d.extra) { const v = +d.extra; S.modal = null; render();
     return sendCmd(S.kid, 'extra', { min: v, day: new Date().toISOString().slice(0, 10) }, `✓ ${tText(v)} masa skrin hari ini`); }
-  if ('unpair' in d) { try { await deleteDoc(devRef(S.kid)); S.modal = null; S.tab = 'home'; S.kid = null; render(); toast('Peranti diputuskan'); } catch (err) { toast(errMsg(err)); } return; }
+  if ('unpair' in d) { try { await deleteDoc(devRef(S.kid)); S.modal = null; S.tab = 'home'; S.kid = null; render(); toast('Telefon diputuskan'); } catch (err) { toast(errMsg(err)); } return; }
   if ('resetpw' in d) { try { await sendPasswordResetEmail(auth, S.user.email, RESET_SETTINGS); toast('Pautan reset dihantar ke ' + S.user.email); } catch (err) { toast(errMsg(err)); } return; }
   if ('logout' in d) { try { localStorage.removeItem('pk_in'); } catch (e) {} stopListeners(); await signOut(auth); }
 });
