@@ -207,6 +207,8 @@ function cardState(d) {
 }
 const ST_ICON = { clock: '⏳', alert: '⚠️', lock: '🔒', unlock: '🔓', moon: '🌙', time: '⌛', wifi: '📵', check: '✅' };
 // During a schedule or Lock, bonus minutes can't come from the daily limit: they open the phone now instead (Mod Bebas).
+// Time already used up: a bonus counts from now, so "+30 minit" really gives 30 minutes of use.
+const bonusMin = (d, v) => { const st = d?.status || {}, lim = st.limitMin || 0, used = st.usedMin || 0; return v > 0 && lim && used >= lim ? used - lim + v : v; };
 const bonusOpens = (d) => { const st = d?.status || {}; return !st.paused && (!!activeSched(st) || devState(d).locked); };
 function stateChip(d) {
   const [k, i, label] = cardState(d);
@@ -1198,8 +1200,9 @@ function wheel() {
 function wheelNote() {
   const d = S.devices.find((x) => x.id === S.kid), st = d?.status || {};
   if (!d || S.modal !== 'today') return '';
-  const lim = st.limitMin || 0, used = st.usedMin || 0, nl = Math.max(0, lim + (S.wv || 0)), left = nl - used;
+  const lim = st.limitMin || 0, used = st.usedMin || 0, nl = Math.max(0, lim + bonusMin(d, S.wv || 0)), left = nl - used;
   if ((S.wv || 0) > 0 && bonusOpens(d)) return `App <b>dibuka sekarang</b> selama <b>${fmt(S.wv)}</b>, kemudian ditutup semula`;
+  if ((S.wv || 0) > 0 && lim && used >= lim) return `Masa dah habis, jadi app <b>dibuka sekarang</b> selama <b>${fmt(S.wv)}</b> · had hari ini jadi ${fmt(nl)}`;
   return `Had hari ini jadi <b>${fmt(nl)}</b> · ${left > 0 ? 'baki ' + fmt(left) : '<span style="color:#B91C1C">masa habis, app ditutup</span>'}`;
 }
 function setupWheel() {
@@ -1632,9 +1635,9 @@ document.addEventListener('click', async (e) => {
   if ('lon' in d && S.kid) { const c = S.devices.find((x) => x.id === S.kid)?.status?.cfg || {}; const on = c.entOn === false; S.modal = null;
     if (c) c.entOn = on; render(); return sendRules(S.kid, { entOn: on }, on ? '✓ Had sehari ON dan dihantar ke peranti' : '✓ Had sehari OFF dan dihantar ke peranti'); }
   if (d.tstep) { S.td = Math.max(0, Math.min(720, (S.td || 0) + +d.tstep)); return render(); }
-  if ('tdone' in d && S.kid) { const dv = S.devices.find((x) => x.id === S.kid), st = dv?.status || {}; const v = S.wv || 0, nl = Math.max(0, (st.limitMin || 0) + v); S.modal = null; S.wv = null; render();
+  if ('tdone' in d && S.kid) { const dv = S.devices.find((x) => x.id === S.kid), st = dv?.status || {}; const v = S.wv || 0, add = bonusMin(dv, v), nl = Math.max(0, (st.limitMin || 0) + add); S.modal = null; S.wv = null; render();
     if (v > 0 && bonusOpens(dv)) return sendCmd(S.kid, 'pause', { min: v, keep: true }, `✓ ${wLabel(v)}: app dibuka sekarang selama ${fmt(v)}, kemudian ditutup semula`);
-    return sendCmd(S.kid, 'extra', { min: v, day: new Date().toISOString().slice(0, 10) }, `✓ ${wLabel(v)} · had hari ini jadi ${fmt(nl)}`); }
+    return sendCmd(S.kid, 'extra', { min: add, day: new Date().toISOString().slice(0, 10) }, add !== v ? `✓ App dibuka sekarang selama ${fmt(v)} · had hari ini jadi ${fmt(nl)}` : `✓ ${wLabel(v)} · had hari ini jadi ${fmt(nl)}`); }
   if ('wapply' in d) { const v = S.wv || 0, ds = selected(), n = ds.length; S.modal = null; S.wv = null; render();
     if (!n) return toast('Tandakan sekurang-kurangnya satu peranti');
     // Phones in a schedule or locked get the minutes as Mod Bebas now; the others get bonus on today's limit.
@@ -1643,7 +1646,7 @@ document.addEventListener('click', async (e) => {
       let opened = 0;
       ds.forEach((x) => {
         if (v > 0 && bonusOpens(x)) { opened++; b.update(devRef(x.id), { 'cmd.pause': { min: v, keep: true, n: nonce(), at } }); }
-        else b.update(devRef(x.id), { 'cmd.extra': { min: v, day, n: nonce(), at } });
+        else b.update(devRef(x.id), { 'cmd.extra': { min: bonusMin(x, v), day, n: nonce(), at } });
       });
       await b.commit(); wake(ds.map((x) => x.id));
       toast(`✓ ${wLabel(v)} untuk ${n} peranti` + (opened ? ` · ${opened} dibuka sekarang (jadual/Kunci aktif)` : ' (hari ini sahaja)'));
@@ -1850,7 +1853,7 @@ document.addEventListener('click', async (e) => {
   if (d.extraall) { const n = selected().length, v = +d.extraall; S.modal = null; render();
     return sendCmdAll('extra', { min: v, day: new Date().toISOString().slice(0, 10) }, `✓ ${tText(v)} masa skrin untuk ${n} peranti (hari ini sahaja)`); }
   if (d.extra) { const v = +d.extra; S.modal = null; render();
-    return sendCmd(S.kid, 'extra', { min: v, day: new Date().toISOString().slice(0, 10) }, `✓ ${tText(v)} masa skrin hari ini`); }
+    return sendCmd(S.kid, 'extra', { min: bonusMin(S.devices.find((x) => x.id === S.kid), v), day: new Date().toISOString().slice(0, 10) }, `✓ ${tText(v)} masa skrin hari ini`); }
   if ('unpair' in d) { try { await deleteDoc(devRef(S.kid)); S.modal = null; S.tab = 'home'; S.kid = null; render(); toast('Peranti diputuskan'); } catch (err) { toast(errMsg(err)); } return; }
   if ('resetpw' in d) { try { await sendPasswordResetEmail(auth, S.user.email, RESET_SETTINGS); toast('Pautan reset dihantar ke ' + S.user.email); } catch (err) { toast(errMsg(err)); } return; }
   if ('logout' in d) { try { localStorage.removeItem('pk_in'); } catch (e) {} stopListeners(); await signOut(auth); }
