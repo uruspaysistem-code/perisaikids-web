@@ -1637,7 +1637,7 @@ document.addEventListener('click', async (e) => {
   if (d.tstep) { S.td = Math.max(0, Math.min(720, (S.td || 0) + +d.tstep)); return render(); }
   if ('tdone' in d && S.kid) { const dv = S.devices.find((x) => x.id === S.kid), st = dv?.status || {}; const v = S.wv || 0, add = bonusMin(dv, v), nl = Math.max(0, (st.limitMin || 0) + add); S.modal = null; S.wv = null; render();
     if (v > 0 && bonusOpens(dv)) return sendCmd(S.kid, 'pause', { min: v, keep: true }, `✓ ${wLabel(v)}: app dibuka sekarang selama ${fmt(v)}, kemudian ditutup semula`);
-    return sendCmd(S.kid, 'extra', { min: add, day: new Date().toISOString().slice(0, 10) }, add !== v ? `✓ App dibuka sekarang selama ${fmt(v)} · had hari ini jadi ${fmt(nl)}` : `✓ ${wLabel(v)} · had hari ini jadi ${fmt(nl)}`); }
+    return sendCmd(S.kid, 'extra', { min: add, ...(v > 0 ? { fromNow: v } : {}), day: new Date().toISOString().slice(0, 10) }, add !== v ? `✓ App dibuka sekarang selama ${fmt(v)} · had hari ini jadi ${fmt(nl)}` : `✓ ${wLabel(v)} · had hari ini jadi ${fmt(nl)}`); }
   if ('wapply' in d) { const v = S.wv || 0, ds = selected(), n = ds.length; S.modal = null; S.wv = null; render();
     if (!n) return toast('Tandakan sekurang-kurangnya satu peranti');
     // Phones in a schedule or locked get the minutes as Mod Bebas now; the others get bonus on today's limit.
@@ -1646,7 +1646,7 @@ document.addEventListener('click', async (e) => {
       let opened = 0;
       ds.forEach((x) => {
         if (v > 0 && bonusOpens(x)) { opened++; b.update(devRef(x.id), { 'cmd.pause': { min: v, keep: true, n: nonce(), at } }); }
-        else b.update(devRef(x.id), { 'cmd.extra': { min: bonusMin(x, v), day, n: nonce(), at } });
+        else b.update(devRef(x.id), { 'cmd.extra': { min: bonusMin(x, v), ...(v > 0 ? { fromNow: v } : {}), day, n: nonce(), at } });
       });
       await b.commit(); wake(ds.map((x) => x.id));
       toast(`✓ ${wLabel(v)} untuk ${n} peranti` + (opened ? ` · ${opened} dibuka sekarang (jadual/Kunci aktif)` : ' (hari ini sahaja)'));
@@ -1851,9 +1851,9 @@ document.addEventListener('click', async (e) => {
   if (d.extra && S.modal) { S.modal = null; render(); }
   const tText = (v) => (v > 0 ? '+' : '−') + (Math.abs(v) === 60 ? '1 jam' : Math.abs(v) + ' min');
   if (d.extraall) { const n = selected().length, v = +d.extraall; S.modal = null; render();
-    return sendCmdAll('extra', { min: v, day: new Date().toISOString().slice(0, 10) }, `✓ ${tText(v)} masa skrin untuk ${n} peranti (hari ini sahaja)`); }
+    return sendCmdAll('extra', { min: v, ...(v > 0 ? { fromNow: v } : {}), day: new Date().toISOString().slice(0, 10) }, `✓ ${tText(v)} masa skrin untuk ${n} peranti (hari ini sahaja)`); }
   if (d.extra) { const v = +d.extra; S.modal = null; render();
-    return sendCmd(S.kid, 'extra', { min: bonusMin(S.devices.find((x) => x.id === S.kid), v), day: new Date().toISOString().slice(0, 10) }, `✓ ${tText(v)} masa skrin hari ini`); }
+    return sendCmd(S.kid, 'extra', { min: bonusMin(S.devices.find((x) => x.id === S.kid), v), ...(v > 0 ? { fromNow: v } : {}), day: new Date().toISOString().slice(0, 10) }, `✓ ${tText(v)} masa skrin hari ini`); }
   if ('unpair' in d) { try { await deleteDoc(devRef(S.kid)); S.modal = null; S.tab = 'home'; S.kid = null; render(); toast('Peranti diputuskan'); } catch (err) { toast(errMsg(err)); } return; }
   if ('resetpw' in d) { try { await sendPasswordResetEmail(auth, S.user.email, RESET_SETTINGS); toast('Pautan reset dihantar ke ' + S.user.email); } catch (err) { toast(errMsg(err)); } return; }
   if ('logout' in d) { try { localStorage.removeItem('pk_in'); } catch (e) {} stopListeners(); await signOut(auth); }
