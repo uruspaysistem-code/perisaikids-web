@@ -1850,8 +1850,18 @@ document.addEventListener('click', async (e) => {
   if (d.cmd === 'relock') return sendCmd(S.kid, 'relock', {}, 'Peranti dikunci semula');
   if (d.extra && S.modal) { S.modal = null; render(); }
   const tText = (v) => (v > 0 ? '+' : '−') + (Math.abs(v) === 60 ? '1 jam' : Math.abs(v) + ' min');
-  if (d.extraall) { const n = selected().length, v = +d.extraall; S.modal = null; render();
-    return sendCmdAll('extra', { min: v, ...(v > 0 ? { fromNow: v } : {}), day: new Date().toISOString().slice(0, 10) }, `✓ ${tText(v)} masa skrin untuk ${n} peranti (hari ini sahaja)`); }
+  if (d.extraall) { const sel = selected(), n = sel.length, v = +d.extraall, at = Date.now(), day = new Date().toISOString().slice(0, 10); S.modal = null; render();
+    // Bonus always wins: a locked or scheduled device opens for the bonus; one whose time is up gets the full bonus from now.
+    try {
+      const b = writeBatch(db);
+      sel.forEach((x) => {
+        if (v > 0 && bonusOpens(x)) b.update(devRef(x.id), { 'cmd.pause': { min: v, keep: true, n: nonce(), at } });
+        else b.update(devRef(x.id), { 'cmd.extra': { min: bonusMin(x, v), ...(v > 0 ? { fromNow: v } : {}), day, n: nonce(), at } });
+      });
+      await b.commit(); wake(sel.map((x) => x.id));
+      toast(`✓ ${tText(v)} masa skrin untuk ${n} peranti (hari ini sahaja)`);
+    } catch (err) { toast(errMsg(err)); }
+    return; }
   if (d.extra) { const v = +d.extra; S.modal = null; render();
     return sendCmd(S.kid, 'extra', { min: bonusMin(S.devices.find((x) => x.id === S.kid), v), ...(v > 0 ? { fromNow: v } : {}), day: new Date().toISOString().slice(0, 10) }, `✓ ${tText(v)} masa skrin hari ini`); }
   if ('unpair' in d) { try { await deleteDoc(devRef(S.kid)); S.modal = null; S.tab = 'home'; S.kid = null; render(); toast('Peranti diputuskan'); } catch (err) { toast(errMsg(err)); } return; }
