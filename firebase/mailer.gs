@@ -17,6 +17,7 @@ function doPost(e) {
   var out = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };
   try {
     var d = JSON.parse(e.postData.contents);
+    if (d.kind === 'ask') return out(askMail(d));
     var caller = whoIs(d.idToken);
     if (!caller) return out({ ok: false, err: 'token' });
     var to;
@@ -43,6 +44,52 @@ function whoIs(idToken) {
   var u = (JSON.parse(r.getContentText()).users || [])[0];
   return u && u.email ? String(u.email).toLowerCase() : null;
 }
+/*
+ * "Minta masa tambahan" from a child's phone. The phone signs in anonymously; the script checks its token,
+ * reads that phone's own device record (which only the parent can write) for the parent's e-mail and the
+ * phone's name, and sends at most one e-mail every 15 minutes and 5 every 6 hours per phone.
+ */
+function askMail(d) {
+  var tok = String(d.idToken || ''), fid = String(d.fid || ''), did = String(d.did || '');
+  if (!/^[A-Za-z0-9]{10,40}$/.test(fid) || !/^[A-Za-z0-9]{10,40}$/.test(did)) return { ok: false, err: 'id' };
+  var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_KEY, {
+    method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: tok }), muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return { ok: false, err: 'token' };
+  var u = (JSON.parse(r.getContentText()).users || [])[0];
+  if (!u || u.localId !== did) return { ok: false, err: 'device' };
+  var cache = CacheService.getScriptCache(), gapKey = 'askgap_' + did, nKey = 'askn_' + did;
+  if (cache.get(gapKey)) return { ok: false, err: 'wait' };
+  var n = Number(cache.get(nKey) || 0);
+  if (n >= 5) return { ok: false, err: 'limit' };
+  var dev = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/perisaikids/databases/(default)/documents/families/' + fid + '/devices/' + did,
+    { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
+  if (dev.getResponseCode() !== 200) return { ok: false, err: 'record' };
+  var f = JSON.parse(dev.getContentText()).fields || {};
+  var to = f.pe && f.pe.stringValue ? String(f.pe.stringValue).trim() : '';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return { ok: false, err: 'to' };
+  var name = clean(f.name && f.name.stringValue ? f.name.stringValue : 'Anak');
+  var min = Math.max(5, Math.min(180, Number(d.min) || 30));
+  var why = String(d.why || '').replace(/[<>&"\r\n]/g, ' ').trim().slice(0, 80);
+  cache.put(gapKey, '1', 15 * 60);
+  cache.put(nKey, String(n + 1), 6 * 3600);
+  var m = askEmail(name, min, why, SITE + '/dashboard/?ask=' + did);
+  MailApp.sendEmail(to, m.subject, m.text, { name: 'PerisaiKids', htmlBody: m.html, replyTo: ADMIN });
+  return { ok: true };
+}
+function askEmail(name, min, why, link) {
+  var t = min >= 60 ? (min / 60) + ' jam' : min + ' minit';
+  var html = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1E1B4B">' +
+    '<div style="background:#4338CA;color:#fff;padding:22px;border-radius:16px 16px 0 0;font-size:20px;font-weight:700">🙋 ' + name + ' minta masa tambahan</div>' +
+    '<div style="background:#fff;border:1px solid #E5E7EB;border-top:0;padding:22px;border-radius:0 0 16px 16px;font-size:15px;line-height:1.6">' +
+    '<p style="margin:0 0 12px"><b>' + name + '</b> minta <b>' + t + '</b> lagi di peranti.</p>' +
+    (why ? '<p style="margin:0 0 16px;background:#F5F5FB;border-radius:10px;padding:12px 14px">Sebab: “' + why + '”</p>' : '') +
+    '<a href="' + link + '" style="display:block;background:#4338CA;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;text-align:center;padding:15px 18px;border-radius:12px">Buka dashboard untuk jawab</a>' +
+    '<p style="margin:16px 0 0;font-size:13px;color:#64748B">Di dashboard, tekan <b>Benarkan</b> atau <b>Tolak</b>. Kalau tiada jawapan, permintaan ini tamat sendiri selepas 30 minit.</p>' +
+    '</div></div>';
+  var text = name + ' minta ' + t + ' masa tambahan.' + (why ? ' Sebab: ' + why + '.' : '') + ' Jawab di dashboard: ' + link;
+  return { subject: '🙋 ' + name + ' minta ' + t + ' masa tambahan', html: html, text: text };
+}
+
 function clean(s) { return String(s || '').replace(/[<>&"]/g, '').slice(0, 60); }
 
 /* ------------------------------------------------------------------ templates (also used for the preview) */

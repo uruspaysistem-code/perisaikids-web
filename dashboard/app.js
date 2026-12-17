@@ -638,6 +638,11 @@ function listen(uid) {
     (e) => { S.loadErr = errMsg(e); render(); }));
   unsubs.push(onSnapshot(collection(db, 'families', uid, 'devices'), (s) => {
     S.devices = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.pairedAt?.toMillis?.() || 0) - (b.pairedAt?.toMillis?.() || 0));
+    // "Minta masa tambahan" e-mails go to the address on the device record (only the parent can write it).
+    const em = (S.user?.email || '').toLowerCase();
+    if (em) S.devices.filter((x) => x.pe !== em).forEach((x) => updateDoc(devRef(x.id), { pe: em }).catch(() => {}));
+    // Link from the e-mail: open that child's page.
+    if (S.askLink && S.devices.some((x) => x.id === S.askLink)) { S.kid = S.askLink; S.tab = 'kid'; S.askLink = null; render(); }
     guardAlerts();
     liveRender();
   }, (e) => toast(errMsg(e))));
@@ -913,6 +918,29 @@ function needPinView() {
   </div>`;
 }
 
+// ---------- "Minta masa tambahan" (the child asks from the block screen) ----------
+const askOpen = (d) => { const a = d?.status?.ask; return a && a.at && Date.now() - a.at < 30 * 60000 && !(S.askDone || {})[d.id + ':' + a.at] ? a : null; };
+function askBox(d) {
+  const a = askOpen(d); if (!a) return '';
+  const t = a.min >= 60 ? (a.min / 60) + ' jam' : a.min + ' minit';
+  return `<div style="background:#EEF2FF;border:1.5px solid #C7D2FE;border-radius:16px;padding:14px;margin:4px 0 8px;display:flex;flex-direction:column;gap:10px">
+    <div style="font-size:15px;color:#1E1B4B;line-height:1.45">🙋 <b>${esc(d.name)}</b> minta <b>${t}</b> lagi${a.why ? `<br><span style="color:#475569">“${esc(a.why)}”</span>` : ''}<br><span style="font-size:12.5px;color:#64748B">${jam(a.at)}</span></div>
+    <div style="display:flex;gap:8px"><button class="fl-btn" style="flex:1;background:#4338CA;color:#fff" data-askok="${d.id}">Benarkan ${t}</button>
+    <button class="fl-btn" style="flex:1" data-askno="${d.id}">Tolak</button></div></div>`;
+}
+async function askAnswer(id, ok) {
+  const x = S.devices.find((y) => y.id === id), a = askOpen(x); if (!a) return;
+  S.askDone = { ...(S.askDone || {}), [id + ':' + a.at]: 1 }; render();
+  const at = Date.now(), v = a.min, upd = { 'cmd.askAns': { ok, min: v, n: nonce(), at } };
+  // Bonus always wins: a locked or scheduled device opens for the bonus; time up gets the full bonus from now.
+  if (ok) {
+    if (bonusOpens(x)) upd['cmd.pause'] = { min: v, keep: true, n: nonce(), at };
+    else upd['cmd.extra'] = { min: bonusMin(x, v), fromNow: v, day: new Date().toISOString().slice(0, 10), n: nonce(), at };
+  }
+  try { await updateDoc(devRef(id), upd); wake([id]); toast(ok ? `✓ ${x.name} dibenarkan ${v >= 60 ? v / 60 + ' jam' : v + ' minit'}` : `Permintaan ${x.name} ditolak`); }
+  catch (err) { toast(errMsg(err)); }
+}
+
 function home() {
   const ds = S.devices;
   const ok = ds.filter((d) => { const x = devState(d); return x.seen && x.online && x.protectedOk; }).length;
@@ -935,7 +963,7 @@ function home() {
       const ws = devState(d), [k] = cardState(d);
       // Other warnings (web filter OFF, a permission besides Accessibility missing) stay as a line under the card.
       const extra = st.netCutUntil > Date.now() ? `<span class="pill bad">🚫 Internet off hingga ${jam(st.netCutUntil)}</span>` : ws.webOff ? '<span class="pill bad">● Penapis web OFF</span>' : (st.protected === false && !guardOff(d) ? `<span class="pill bad">● ${esc(missingShort(st))}</span>` : '');
-      return `<div class="fl-card s-${k}">${stateChip(d)}${usageCard(d)}${deviceBox(d, true)}
+      return `<div class="fl-card s-${k}">${stateChip(d)}${askBox(d)}${usageCard(d)}${deviceBox(d, true)}
         ${extra ? `<div style="padding:0 4px">${extra}</div>` : ''}</div>`;
     }).join('')}
     ${(S.iphones || []).map(iosCard).join('')}
@@ -972,6 +1000,7 @@ function kid() {
       <div class="av" style="width:40px;height:40px;border-radius:20px;background:${AVC[i % AVC.length]}">${esc((d.name || '?')[0].toUpperCase())}</div>
       <div class="grow"><h1>${esc(d.name)}</h1><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}${st.appVersion ? ' · v' + esc(st.appVersion) : ''}</small></div>${pill(d)}</div>
   <div class="body">
+    ${askBox(d)}
     ${banners.map((b) => `<div class="banner" style="background:${b[0]};color:${b[1]}">${b[2]}</div>`).join('')}
     <div class="pk-lbl">STATUS &amp; MOD</div>
     ${deviceBox(d, false)}
@@ -1797,6 +1826,8 @@ document.addEventListener('click', async (e) => {
     await saveAllow((S.family?.webAllow || []).filter((x) => x !== d.unallow)); render();
     return toast(`${d.unallow} dibuang dari senarai`);
   }
+  if (d.askok) return askAnswer(d.askok, true);
+  if (d.askno) return askAnswer(d.askno, false);
   if ('installno' in d) { try { localStorage.setItem('pk_app_done', '1'); } catch {} return render(); }
   if ('paid' in d) {
     window.open(waLink(), '_blank', 'noopener');
@@ -1872,6 +1903,7 @@ document.addEventListener('click', async (e) => {
 {
   const q = new URLSearchParams(location.search);
   if (q.get('mode') === 'resetPassword' && q.get('oobCode')) startReset(q.get('oobCode'));
+  if (q.get('ask')) S.askLink = q.get('ask');
 }
 
 onAuthStateChanged(auth, (u) => {
