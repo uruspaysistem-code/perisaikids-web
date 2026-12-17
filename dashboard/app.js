@@ -684,6 +684,11 @@ async function sendCmd(id, key, value, msg) {
 
 // Phones ticked in the "several phones" card (all by default, remembered on this browser).
 function selected() { return S.sel ? S.devices.filter((d) => S.sel.includes(d.id)) : S.devices; }
+// Devices that are offline now get a command only when they are back online: say which ones.
+function offNote(ids) {
+  const off = ids.map((id) => S.devices.find((x) => x.id === id)).filter((x) => x && !devState(x).online).map((x) => x.name);
+  return off.length ? ` · ${off.join(', ')} luar talian: berkuat kuasa bila ada internet` : '';
+}
 async function sendCmdAll(key, value, msg) {
   const ds = selected();
   if (!ds.length) return toast('Tandakan sekurang-kurangnya satu peranti');
@@ -692,7 +697,7 @@ async function sendCmdAll(key, value, msg) {
     const v = { ...value, n: nonce(), at: Date.now() };
     ds.forEach((d) => b.update(devRef(d.id), liftsAutoCut(d, key, value)
       ? { ['cmd.' + key]: v, 'cmd.netcut': { stop: true, n: nonce(), at: v.at } } : { ['cmd.' + key]: v }));
-    await b.commit(); wake(ds.map((d) => d.id)); toast(msg);
+    await b.commit(); wake(ds.map((d) => d.id)); toast(msg + offNote(ds.map((d) => d.id)));
   } catch (e) { toast(errMsg(e)); }
 }
 
@@ -1707,12 +1712,10 @@ document.addEventListener('click', async (e) => {
     const ids = selected().map((x) => x.id), wk = [...S.wkAll], on = S.onAll; S.modal = null; S.wkAll = null; render();
     try {
       const b = writeBatch(db), at = Date.now();
-      ids.forEach((id) => {
-        const cat = catsFrom(id), pick = (k) => Object.keys(cat).filter((p) => cat[p] === k);
-        b.update(devRef(id), { 'cmd.rules': { ent: pick('ent'), blk: pick('blk'), alw: pick('alw'), lim: wk[0], entOn: on, all: true, wk, n: nonce(), at } });
-      });
+      // Only the time limits: each device keeps its own Disekat / Dibenarkan lists (a stale copy here could wipe them).
+      ids.forEach((id) => b.update(devRef(id), { 'cmd.rules': { lim: wk[0], entOn: on, all: true, wk, n: nonce(), at } }));
       await b.commit(); wake(ids);
-      toast(on ? `✓ Had masa (${weekText({ wk })}) dihantar ke ${ids.length} peranti` : `✓ Had sehari OFF pada ${ids.length} peranti`);
+      toast((on ? `✓ Had masa (${weekText({ wk })}) dihantar ke ${ids.length} peranti` : `✓ Had sehari OFF pada ${ids.length} peranti`) + offNote(ids));
     } catch (err) { toast(errMsg(err)); }
     return;
   }
@@ -1767,13 +1770,13 @@ document.addEventListener('click', async (e) => {
       R.sel.clear(); R.saving = true; render();
       try {
         const b = writeBatch(db), at = Date.now();
+        // Only the app lists: each device keeps its own daily and weekly time limits.
         ids.forEach((id) => {
-          const c = S.devices.find((x) => x.id === id)?.status?.cfg || {}, cat = R.cats[id];
-          const pick = (x) => Object.keys(cat).filter((p) => cat[p] === x);
-          b.update(devRef(id), { 'cmd.rules': { ent: pick('ent'), blk: pick('blk'), alw: pick('alw'), lim: c.lim ?? 60, entOn: c.entOn !== false, all: true, n: nonce(), at } });
+          const cat = R.cats[id], pick = (x) => Object.keys(cat).filter((p) => cat[p] === x);
+          b.update(devRef(id), { 'cmd.rules': { ent: pick('ent'), blk: pick('blk'), alw: pick('alw'), n: nonce(), at } });
         });
         await b.commit(); wake(ids);
-        toast(`✓ ${k} app dipindah ke ${d.rcat ? CAT[d.rcat][0] : 'Ikut had'} pada ${ids.length} peranti`);
+        toast(`✓ ${k} app dipindah ke ${d.rcat ? CAT[d.rcat][0] : 'Ikut had'} pada ${ids.length} peranti` + offNote(ids));
       } catch (err) { toast(errMsg(err)); }
       R.saving = false; return render();
     }
@@ -1873,7 +1876,7 @@ document.addEventListener('click', async (e) => {
       const b = writeBatch(db);
       ids.forEach((id) => b.update(devRef(id), { 'cmd.lock': { min: 0, n: nonce(), at }, 'cmd.pause': { min: 0, n: nonce(), at } }));
       await b.commit(); wake(ids);
-      toast(`✓ ${ids.length} peranti kini ikut peraturan semula`);
+      toast(`✓ ${ids.length} peranti kini ikut peraturan semula` + offNote(ids));
     } catch (err) { toast(errMsg(err)); }
     return;
   }
