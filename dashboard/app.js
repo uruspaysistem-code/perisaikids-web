@@ -1466,7 +1466,7 @@ function modalView() {
     <div class="am-modes">
       ${mode('data-modal="lockall"', 'lock', '#fff', '#1E1B4B', 'Kunci', 'peranti dikunci')}
       ${mode('data-cmdall="normal"', 'set', '#fff', '#4F46E5', 'Ikut peraturan', 'had &amp; jadual')}
-      ${mode('data-modal="pauseall"', 'unlock', '#fff', '#D97706', 'Bebas', 'kecuali Disekat')}
+      ${mode('data-modal="bonusall"', 'time', '#fff', '#D97706', 'Bonus', 'buka sekarang')}
     </div>
     <b class="am-h">Tetapan</b>
     <div class="list" style="border:1px solid #EEF0F6">
@@ -1482,6 +1482,9 @@ function modalView() {
   if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${lockTxt}</p>${opts('data-lock')}`;
   const selNames = selected().map((x) => esc(x.name)).join(', ');
   if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${lockTxt}</p>${opts('data-lockall')}`;
+  // Bonus for the selected devices: always opens them for that long (Kunci, jadual or time up), then the rules come back.
+  if (m === 'bonusall') inner = `<h2>Bonus · ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. Peranti terus dibuka selama masa bonus, walaupun sedang dikunci, dalam waktu jadual atau masa dah habis. App Disekat kekal tertutup. Selepas bonus habis, peraturan biasa berjalan semula.</p>
+    <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[[15, '+15 minit'], [30, '+30 minit'], [60, '+1 jam'], [120, '+2 jam']].map(([v, l]) => `<button data-extraall="${v}">${l}</button>`).join('')}</div>`;
   if (m === 'pauseall') inner = `<h2>Mod Bebas · ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. Penapis web keluarga kekal ON.</p>${pick}<b style="font-size:14px">Sekatan ON semula secara automatik selepas:</b>${opts('data-pauseall')}`;
   if (m === 'weboff') inner = `<h2>Matikan penapis web keluarga</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Hanya pada <b>${esc(d?.name)}</b>. Pilih tempoh (penapis ON semula sendiri), atau biarkan OFF sehingga anda tekan <b>Web ON</b>. Masukkan kata laluan utama untuk sahkan.</p>
     <form id="webform" style="display:flex;flex-direction:column;gap:12px"><div class="field"><label for="wp">Kata laluan utama</label><input id="wp" type="password" autocomplete="current-password" required></div>
