@@ -1441,7 +1441,7 @@ function modalView() {
       : '<div class="info" style="font-size:13px">Had masa skrin sehari belum ON untuk peranti ini. Hidupkan di <b>Peraturan app</b>.</div>'}
     ${timeBtns('extra')}<span class="sub">Untuk hari ini sahaja. Semua app dikira kecuali app penting dan Dibenarkan; app Disekat kekal tertutup.</span>`; }
   if (m === 'limitsall') { const sel = selected();
-    if (!S.wkAll) { const c = sel[0]?.status?.cfg || {}; S.wkAll = Array.isArray(c.wk) && c.wk.length === 7 ? [...c.wk] : Array(7).fill(c.lim ?? 120); S.onAll = c.entOn !== false; S.wkAllMode = null; S.wkAllWe = null; S.wkAllPick = null; }
+    if (!S.wkAll) { const c = sel[0]?.status?.cfg || {}; S.wkAll = Array.isArray(c.wk) && c.wk.length === 7 ? [...c.wk] : Array(7).fill(c.lim ?? 120); S.onAll = true; S.wkAllMode = null; S.wkAllWe = null; S.wkAllPick = null; }
     inner = `<h2>Had masa · ${sel.length} peranti</h2>
       <p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${esc(sel.map((x) => x.name).join(', '))}</p>
       <div class="wk-box"><div class="wk-row"><div class="wk-l"><b>Had sehari</b><span>${S.onAll ? 'Semua app dikira kecuali penting dan Dibenarkan' : 'Tiada had masa skrin'}</span></div><button class="sw" role="switch" aria-label="Had sehari" aria-checked="${S.onAll}" data-lonall><i></i></button></div></div>
@@ -1806,7 +1806,9 @@ document.addEventListener('click', async (e) => {
     if (d.quick === 'normal') {
       const at = Date.now();
       try {
-        await updateDoc(devRef(d.id), { 'cmd.lock': { min: 0, n: nonce(), at }, 'cmd.pause': { min: 0, n: nonce(), at } });
+        const ex = S.devices.find((x) => x.id === d.id)?.status?.extraMin || 0;
+        await updateDoc(devRef(d.id), { 'cmd.lock': { min: 0, n: nonce(), at }, 'cmd.pause': { min: 0, n: nonce(), at },
+          ...(ex > 0 ? { 'cmd.extra': { min: -ex, day: new Date().toISOString().slice(0, 10), n: nonce(), at } } : {}) });
         wake([d.id]); toast('✓ Ikut peraturan: had masa, jadual & app Disekat berjalan semula');
       } catch (err) { toast(errMsg(err)); }
       return;
@@ -1874,9 +1876,15 @@ document.addEventListener('click', async (e) => {
     const ids = selected().map((x) => x.id), at = Date.now();
     try {
       const b = writeBatch(db);
-      ids.forEach((id) => b.update(devRef(id), { 'cmd.lock': { min: 0, n: nonce(), at }, 'cmd.pause': { min: 0, n: nonce(), at } }));
+      // Strictly the rules again: lock off, Bebas off, and today's bonus cancelled, so a device over its limit closes.
+      let bonus = 0;
+      ids.forEach((id) => {
+        const ex = S.devices.find((x) => x.id === id)?.status?.extraMin || 0, ch = { 'cmd.lock': { min: 0, n: nonce(), at }, 'cmd.pause': { min: 0, n: nonce(), at } };
+        if (ex > 0) { ch['cmd.extra'] = { min: -ex, day: new Date().toISOString().slice(0, 10), n: nonce(), at }; bonus++; }
+        b.update(devRef(id), ch);
+      });
       await b.commit(); wake(ids);
-      toast(`✓ ${ids.length} peranti kini ikut peraturan semula` + offNote(ids));
+      toast(`✓ ${ids.length} peranti kini ikut peraturan semula` + (bonus ? ` · bonus hari ini dibatalkan pada ${bonus} peranti` : '') + offNote(ids));
     } catch (err) { toast(errMsg(err)); }
     return;
   }
