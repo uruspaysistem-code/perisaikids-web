@@ -459,13 +459,14 @@ function nextText(d) {
     const end = st.pausedUntil;
     const after = (st.locked && (!st.lockedUntil || st.lockedUntil > end)) || (lim && !oldCount(st) && used >= lim) ? 'dikunci semula'
       : activeSched(st) ? 'ikut jadual'
-      : lim && !oldCount(st) ? 'baki had harian ' + fmt(lim - used) : 'ikut peraturan';
+      : 'ikut peraturan';
     return 'Hingga ' + jam(end) + ', kemudian ' + after;
   }
-  if (activeSched(st)) return lim && !oldCount(st) ? (used >= lim ? 'Had harian telah tamat' : 'Baki had harian ' + fmt(lim - used)) : 'Ikut jadual';
+  // The header already shows the time left: this line says the clock time it runs out (if used without a break).
+  if (activeSched(st)) return lim && !oldCount(st) && used >= lim ? 'Had harian telah tamat' : 'Ikut jadual';
   if (oldCount(st)) return 'Had masa perlu v1.0.63';
   if (!lim) return 'Tiada had harian';
-  return used >= lim ? 'Had harian telah tamat' : 'Digunakan ' + fmt(used) + ' daripada ' + fmt(lim);
+  return used >= lim ? 'Had harian telah tamat' : 'Dijangka tamat pada ' + jam(now + (lim - used) * 60000);
 }
 function deviceBox(d, link) {
   const { st, seen, locked } = devState(d);
