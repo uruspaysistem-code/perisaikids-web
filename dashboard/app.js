@@ -375,6 +375,7 @@ const IC = {
   ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
   chev: '<path d="M9 6l6 6-6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   phone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
   pc: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
@@ -1613,7 +1614,7 @@ function modalView() {
     <div class="field"><label for="op">Kata laluan sekarang</label><input id="op" type="password" autocomplete="current-password" required></div>
     <div class="field"><label for="nw">Kata laluan baru</label><input id="nw" type="password" autocomplete="new-password" minlength="8" required><small>Sekurang-kurangnya 8 aksara.</small></div>
     <div class="field"><label for="nw2">Taip semula</label><input id="nw2" type="password" autocomplete="new-password" required></div><button class="cta" type="submit">Simpan</button></form>`;
-  return `<div class="modal" data-close><div class="sheet" role="dialog" aria-modal="true">${inner}<button class="link" data-close>Tutup</button></div></div>`;
+  return `<div class="modal" data-close><div class="sheet" role="dialog" aria-modal="true"><div class="sheet-top"><button class="sheet-x" data-close aria-label="Tutup">${ico('x', '#334155', 22)}</button></div>${inner}<button class="link" data-close>Tutup</button></div></div>`;
 }
 
 let lastHtml = '';
