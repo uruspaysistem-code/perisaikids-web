@@ -374,6 +374,7 @@ const IC = {
   key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3"/>',
   ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
   chev: '<path d="M9 6l6 6-6 6"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   phone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
   pc: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
@@ -1002,7 +1003,7 @@ function home() {
         ${ico('down', '#FFFFFF', 20)}</button>` : '<div class="grow"><h1>Keluarga anda</h1></div>'}
       <button class="iconbtn" aria-label="Aktiviti" data-tab="act">${ico('bell', '#4C3A99', 20)}</button></div>
     ${S.pickOpen && all.length ? `<div class="pk-list" role="listbox" aria-label="Pilih anak">
-      ${opt('all', '★', 'Semua anak', all.length + ' peranti', !cur)}
+      ${opt('all', String(all.length), 'Semua anak', all.length + ' peranti', !cur)}
       ${all.map((d) => opt(d.id, esc((d.name || '?')[0].toUpperCase()), esc(d.name) + bat(d), esc(pickSub(d)), cur === d)).join('')}</div>` : ''}
     ${ds.length ? `<div class="stats"><div><b>${ok}</b><span>Dilindungi</span></div><div><b>${warn}</b><span>Perlu perhatian</span></div><div><b>${fmt(total)}</b><span>Masa skrin hari ini</span></div></div>` : ''}
   </div>
