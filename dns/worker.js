@@ -102,6 +102,8 @@ async function doh(req, url, token, ctx) {
     for (const d of (Array.isArray(p.sites) ? p.sites : [])) if (under(host, [d])) return answer(blocked(q, qi));
     if (off && !under(host, ALWAYS)) return answer(blocked(q, qi));
   }
+  // SafeSearch always on: Google and Bing searches go to their safe-search addresses.
+  if (!p.gone && SAFE[host]) return answer(fixedA(q, qi, SAFE[host]));
   // YouTube Restricted Mode from the dashboard (1 moderate, 2 strict): YouTube's own enforcement addresses.
   if (!p.gone && p.ytr > 0 && YT_HOSTS.includes(host)) return answer(fixedA(q, qi, p.ytr >= 2 ? [216, 239, 38, 120] : [216, 239, 38, 119]));
   const up = under(host, allow) || under(host, ALWAYS) ? OPEN : FILTER;
@@ -134,6 +136,10 @@ function blocked(q, qi) {
   if (rd) { const a = qi.end; out.set([0xc0, 0x0c, 0, qi.type, 0, 1, 0, 0, 0, ANSWER_TTL, 0, rd], a); }
   return out;
 }
+const SAFE = {};
+for (const t of ['com', 'com.my', 'com.sg', 'co.id', 'com.bn', 'co.uk', 'co.in', 'com.au', 'co.th', 'com.ph', 'com.vn', 'co.jp', 'com.sa', 'ae', 'com.eg', 'com.pk', 'com.bd'])
+  for (const h of ['google.' + t, 'www.google.' + t]) SAFE[h] = [216, 239, 38, 120]; // forcesafesearch.google.com
+for (const h of ['bing.com', 'www.bing.com']) SAFE[h] = [204, 79, 197, 220]; // strict.bing.com
 const YT_HOSTS = ['www.youtube.com', 'm.youtube.com', 'youtubei.googleapis.com', 'youtube.googleapis.com', 'www.youtube-nocookie.com'];
 // A → the given IPv4 address, anything else → no records (so the app connects over IPv4).
 function fixedA(q, qi, ip) {
