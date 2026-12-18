@@ -1914,7 +1914,12 @@ document.addEventListener('click', async (e) => {
 {
   const q = new URLSearchParams(location.search);
   if (q.get('mode') === 'resetPassword' && q.get('oobCode')) startReset(q.get('oobCode'));
-  if (q.get('ask')) S.askLink = q.get('ask');
+  // Link from a "Minta masa" e-mail: open that child once, then drop it from the address so a refresh opens the home page.
+  if (q.get('ask')) {
+    S.askLink = q.get('ask');
+    q.delete('ask');
+    try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) {}
+  }
 }
 
 onAuthStateChanged(auth, (u) => {
