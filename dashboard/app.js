@@ -1452,9 +1452,9 @@ function modalView() {
       ${S.onAll ? weekEditor('wkAll') : ''}
       <button class="cta stick" data-wadone>Simpan &amp; hantar ke ${sel.length} peranti</button>
       <span class="sub" style="text-align:center">App Disekat dan Dibenarkan setiap peranti tidak berubah.</span>`; }
-  if (m === 'extraall') { const n = selected().length; inner = `<h2>Masa hari ini · ${n} peranti</h2>
-    <p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Beri bonus atau kurangkan masa skrin setiap peranti yang dipilih, untuk <b>hari ini sahaja</b>. Had harian asal digunakan semula esok.</p>
-    <div class="wheelbox">${wheel()}<button class="cta" data-wapply>Guna pada ${n} peranti</button></div><span class="sub">Semua app dikira kecuali app penting dan Dibenarkan. App Disekat kekal tertutup, dan peranti yang dikunci kekal dikunci.</span>`; }
+  if (m === 'extraall') { const n = selected().length; inner = `<h2>Bonus · ${n} peranti</h2>
+    <p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Bonus <b>terus membuka</b> setiap peranti yang dipilih untuk tempoh itu, walaupun sedang dikunci, dalam waktu jadual atau masa dah habis. Hari ini sahaja; selepas itu peraturan biasa berjalan semula.</p>
+    <div class="wheelbox">${wheel()}<button class="cta" data-wapply>Guna pada ${n} peranti</button></div><span class="sub">App Disekat kekal tertutup. Pilih nilai tolak (−) untuk kurangkan masa hari ini.</span>`; }
   if (m === 'all') { const sel = selected(), ds = S.devices, off = sel.length ? '' : ' disabled';
     const mode = (attr, icon, color, bg, title, sub) => `<button class="am-mode" ${attr}${off}><span class="am-mi" style="background:${bg}">${ico(icon, color, 22)}</span><b>${title}</b><small>${sub}</small></button>`;
     const row = (attr, icon, color, title, sub) => `<button class="li" ${attr}${off}><span class="fl-ic" style="background:${color}14">${ico(icon, color, 20)}</span><span class="t"><b>${title}</b><span>${sub}</span></span>${ico('chev', '#94A3B8', 18)}</button>`;
