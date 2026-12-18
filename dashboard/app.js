@@ -486,7 +486,7 @@ function deviceBox(d, link) {
   }
   return `<div class="fl-dev">
     <${link ? `button data-kid="${d.id}"` : 'div'} class="fl-devrow">${ico(isPC(d) ? 'pc' : 'phone', '#334155', 30)}
-      <div class="grow"><b>${esc(d.name)}${isPC(d) ? ' <small class="pcchip">PC</small>' : ''}</b><span style="color:${color}">${nextText(d)}</span><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}${st.appVersion ? ' · v' + esc(st.appVersion) : ''}</small></div>
+      <div class="grow"><b>${esc(d.name)}${isPC(d) ? ' <small class="pcchip">PC</small>' : ''}</b><span style="color:${color}">${nextText(d)}</span><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}${st.appVersion ? ' · v' + esc(st.appVersion) + (outdated(d) ? ' <b style="color:#B45309;font-weight:600">(versi lama)</b>' : '') : ''}</small></div>
       ${link ? ico('chev', '#94A3B8', 20) : pill(d)}</${link ? 'button' : 'div'}>
     ${nowLine(d, false)}
     ${seen ? `<div class="fl-btns">${locked ? `<button class="fl-btn on" data-quick="unlock" data-id="${d.id}">${ico('unlock', '#fff', 18)}Buka kunci</button>` : `<button class="fl-btn" data-qmodal="lock" data-id="${d.id}">${ico('lock', '#3730A3', 18)}Kunci</button>`}
@@ -501,6 +501,10 @@ function weekText(c) {
   if (splitOk(wk, 'js')) return fmt(wk[0]) + ' Ahad–Khamis · ' + fmt(wk[4]) + ' Jumaat & Sabtu';
   return weekOrder().map((i) => HARI[i + 1] + ' ' + fmt(wk[i])).join(' · ');
 }
+// App updates: a phone is behind when Play told it there's a newer version, or another Android phone in the family runs a newer one.
+const verNum = (v) => String(v || '').split('.').reduce((a, x) => a * 1000 + (parseInt(x, 10) || 0), 0);
+const newestAndroid = () => S.devices.filter((x) => !isPC(x)).reduce((m, x) => Math.max(m, verNum(x.status?.appVersion)), 0);
+const outdated = (d) => !isPC(d) && !!d?.status?.appVersion && (d.status.updAvail === true || verNum(d.status.appVersion) < newestAndroid());
 // Blocked words: what the phone last reported, or what was just sent and not yet reported back.
 const kwList = (d) => (S.kwPend?.[d?.id] || d?.status?.cfg?.kw || []);
 // Blocked words on every selected device: each keeps its own list, changed by [fn].
@@ -1081,7 +1085,7 @@ function kid() {
   const TC = ['#EF4444', '#22C55E', '#6366F1', '#F59E0B', '#06B6D4'];
   return `<div class="v2bar"><button class="back" aria-label="Kembali" data-tab="home">${back}</button>
       <div class="av" style="width:40px;height:40px;border-radius:20px;background:${AVC[i % AVC.length]}">${esc((d.name || '?')[0].toUpperCase())}</div>
-      <div class="grow"><h1>${esc(d.name)}</h1><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}${st.appVersion ? ' · v' + esc(st.appVersion) : ''}</small></div>${pill(d)}</div>
+      <div class="grow"><h1>${esc(d.name)}</h1><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}${st.appVersion ? ' · v' + esc(st.appVersion) + (outdated(d) ? ' <b style="color:#B45309;font-weight:600">(versi lama)</b>' : '') : ''}</small></div>${pill(d)}</div>
   <div class="body">
     ${st.hard ? `<div class="banner" style="background:#FEE2E2;color:#991B1B">🔒 <b>Dikunci penuh.</b> Skrin, semua app dan internet ditutup. Buka dari butang <b>Dikunci penuh</b> di bawah, atau dengan PIN di peranti.</div>` : ''}
     ${askBox(d)}
@@ -1098,6 +1102,7 @@ function kid() {
       return `<div class="list">
       ${row(`data-sched="${d.id}"`, 'cal', 'Jadual', on.length ? on.map((r) => esc(schName(r)) + ' ' + jamS(r.start) + '–' + jamS(r.end)).join(' · ') : 'Tiada jadual ON')}
       ${row(`data-rules="${d.id}"`, 'apps', 'App', `${(c.blk || []).length} disekat · ${(c.alw || []).length} dibenarkan`)}
+      ${isPC(d) ? '' : row(`data-upd="${d.id}"`, 'down', 'Kemas kini aplikasi', st.appVersion ? 'v' + esc(st.appVersion) + (outdated(d) ? ' · versi baru tersedia, tekan untuk minta kemas kini' : ' · tekan untuk semak kemas kini') : 'Tekan untuk minta kemas kini', outdated(d) ? '#B45309' : '#64748B')}
       ${isPC(d) ? '' : row(`data-modal="ytr"`, 'web', 'Mod Terhad YouTube', YTR_NAME[ytrOf(d)] + (ytrOf(d) ? ' · video tidak sesuai disembunyikan' : ' · tekan untuk hidupkan'), ytrOf(d) ? '#15803D' : '#64748B')}
       ${isPC(d) ? '' : row(`data-modal="kw"`, 'ban', 'Kata kunci disekat', kwList(d).length ? esc(kwList(d).join(', ')) : 'Tiada · contoh: ultraman', '#7C3AED')}
       ${webOff ? row(`data-quick="webon" data-id="${d.id}"`, 'web', 'Penapis web OFF', 'Tekan untuk hidupkan semula sekarang', '#B91C1C')
@@ -1559,6 +1564,7 @@ function modalView() {
       ${row('data-modal="kwall"', 'ban', 'Kata kunci disekat', kwN ? kwN + ' perkataan disekat' : 'Tiada · contoh: ultraman', '#7C3AED')}
       ${row('data-modal="weball"', 'web', 'Penapis web', 'ON · laman dewasa disekat', '#15803D')}
       ${row('data-modal="netall"', 'web', 'Internet', 'Matikan atau hidupkan internet', '#15803D')}
+      ${row('data-updall', 'down', 'Kemas kini aplikasi', sel.some(outdated) ? sel.filter(outdated).length + ' peranti guna versi lama · tekan untuk minta kemas kini' : 'Minta peranti dipilih semak kemas kini', sel.some(outdated) ? '#B45309' : '#64748B')}
       ${row('data-modal="ringall"', 'ring', 'Bunyikan peranti', 'Bunyi kuat 5 minit untuk cari peranti, walaupun dalam mod senyap', '#0891B2')}
       ${S.hardAllAsk ? row('data-hardall="on"', 'ban', 'Tekan sekali lagi untuk kunci penuh', 'Skrin terus gelap. Semua app (termasuk Dibenarkan) dan internet ditutup.', '#DC2626')
         : row('data-hardall="ask"', 'ban', 'Kunci penuh', 'Skrin gelap, semua app dan internet ditutup. Panggilan dan SMS masih boleh. Perlukan v1.0.106.', '#991B1B')}
@@ -2030,6 +2036,9 @@ document.addEventListener('click', async (e) => {
   if (d.cmdall === 'webon') return sendCmdAll('web', { min: 0 }, 'Penapis web keluarga ON semula pada peranti dipilih');
   if (d.ytrall != null) { const v = +d.ytrall; S.ytrPend = { ...(S.ytrPend || {}) }; selected().forEach((x) => { S.ytrPend[x.id] = v; }); S.modal = null; render();
     return sendCmdAll('rules', { ytr: v }, `✓ Mod Terhad YouTube ${YTR_NAME[v]} pada peranti dipilih`); }
+  const updMsg = ' Skrin kemas kini Google Play akan terbuka di telefon anak: tekan "Kemas kini" di sana. Perlukan v1.0.111; versi lebih lama perlu dikemas kini sendiri dari Play Store.';
+  if (d.upd) { const dv = S.devices.find((x) => x.id === d.upd); return sendCmd(d.upd, 'update', {}, `✓ Permintaan kemas kini dihantar ke ${dv?.name || 'peranti'}.` + updMsg); }
+  if ('updall' in d) { S.modal = null; render(); return sendCmdAll('update', {}, '✓ Permintaan kemas kini dihantar ke peranti dipilih.' + updMsg); }
   if (d.kwdelall) { const w = d.kwdelall; return saveKwAll((l) => l.filter((x) => x !== w), `✓ "${w}" tidak lagi disekat pada peranti dipilih`); }
   if (d.ringall) { const stop = d.ringall === 'stop'; S.modal = null; render();
     return sendCmdAll('ring', { stop }, stop ? '✓ Arahan henti bunyi dihantar' : '🔔 Peranti dipilih akan berbunyi dalam beberapa saat (sehingga 5 minit)'); }
