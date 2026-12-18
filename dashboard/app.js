@@ -975,19 +975,39 @@ async function askAnswer(id, ok) {
   catch (err) { toast(errMsg(err)); }
 }
 
+// Short line about a device for the child picker: what it is doing now, else its state.
+function pickSub(d) {
+  const n = d.status?.now, at = n?.at?.toMillis ? n.at.toMillis() : 0;
+  if (at && Date.now() - at < 4 * 60000 && !n.off && !n.home && !n.blk && (n.l || n.p)) return 'Sedang buka ' + (n.l || n.p);
+  return cardState(d)[2];
+}
 function home() {
-  const ds = S.devices;
+  const all = S.devices;
+  if (S.pick === undefined) { try { S.pick = localStorage.getItem('pk_pick') || 'all'; } catch { S.pick = 'all'; } }
+  const cur = S.pick !== 'all' ? all.find((d) => d.id === S.pick) : null;
+  const ds = cur ? [cur] : all;
   const ok = ds.filter((d) => { const x = devState(d); return x.seen && x.online && x.protectedOk; }).length;
   const warn = ds.filter((d) => { const x = devState(d); return x.webOff || x.st.protected === false || (x.seen && !x.online); }).length;
   const total = ds.reduce((a, d) => a + usedOf(d.status || {}), 0);
   const h = new Date().getHours();
   const hi = h < 12 ? 'Selamat pagi' : h < 15 ? 'Selamat tengah hari' : h < 19 ? 'Selamat petang' : 'Selamat malam';
-  return `<div class="v2h"><div class="av" style="width:44px;height:44px;border-radius:22px;background:#E0E7FF;color:#4338CA">${esc((S.user.email || '?')[0].toUpperCase())}</div>
-      <div class="grow"><span>${hi}</span><h1>Keluarga anda</h1></div>
-      <button class="iconbtn" aria-label="Aktiviti" data-tab="act">${ico('bell', '#1E1B4B', 20)}${S.events.length ? '' : ''}</button></div>
+  const bat = (d) => (d.status?.battery != null ? `<em class="${d.status.battery <= 20 ? 'low' : ''}">${d.status.battery}%</em>` : '');
+  const opt = (id, av, name, sub, on) => `<button class="pk-opt${on ? ' on' : ''}" data-pick="${id}"><span class="av">${av}</span><span class="grow"><b>${name}</b><small>${sub}</small></span>${on ? ico('check', '#6A4BD8', 20) : ''}</button>`;
+  return `<div class="pk-hero">
+    <span class="hi">${hi}</span>
+    <div class="pk-top">
+      ${all.length ? `<button class="pk-pick" data-pickopen aria-expanded="${S.pickOpen ? 'true' : 'false'}" aria-label="Pilih anak">
+        <span class="av">${esc(((cur ? cur.name : 'Semua') || '?')[0].toUpperCase())}</span>
+        <span class="grow"><b>${cur ? esc(cur.name) + bat(cur) : 'Semua anak'}</b><small>${cur ? esc(pickSub(cur)) : all.length + ' peranti · tekan untuk pilih anak'}</small></span>
+        ${ico('down', '#FFFFFF', 20)}</button>` : '<div class="grow"><h1>Keluarga anda</h1></div>'}
+      <button class="iconbtn" aria-label="Aktiviti" data-tab="act">${ico('bell', '#4C3A99', 20)}</button></div>
+    ${S.pickOpen && all.length ? `<div class="pk-list" role="listbox" aria-label="Pilih anak">
+      ${opt('all', '★', 'Semua anak', all.length + ' peranti', !cur)}
+      ${all.map((d) => opt(d.id, esc((d.name || '?')[0].toUpperCase()), esc(d.name) + bat(d), esc(pickSub(d)), cur === d)).join('')}</div>` : ''}
+    ${ds.length ? `<div class="stats"><div><b>${ok}</b><span>Dilindungi</span></div><div><b>${warn}</b><span>Perlu perhatian</span></div><div><b>${fmt(total)}</b><span>Masa skrin hari ini</span></div></div>` : ''}
+  </div>
+    <div class="body pk-body">
     ${trialBanner()}
-    ${ds.length ? `<div class="stats"><div><b style="color:#15803D">${ok}</b><span>Dilindungi</span></div><div><b style="color:${warn ? '#B45309' : '#1E1B4B'}">${warn}</b><span>Perlu perhatian</span></div><div><b>${fmt(total)}</b><span>Masa skrin hari ini</span></div></div>` : ''}
-    <div class="body" style="padding-top:4px">
     ${installCard()}
     ${ds.length ? '' : `<div class="empty" style="align-items:stretch;text-align:left;gap:14px">${stepHead(3, 'Pasang di peranti anak', '')}<b style="font-size:19px">Pasang PerisaiKids di peranti anak</b>${installSteps()}</div>`}
     ${ds.map((d, i) => {
@@ -1000,13 +1020,13 @@ function home() {
       return `<div class="fl-card s-${k}">${stateChip(d)}${askBox(d)}${usageCard(d)}${deviceBox(d, true)}
         ${extra ? `<div style="padding:0 4px">${extra}</div>` : ''}</div>`;
     }).join('')}
-    ${(S.iphones || []).map(iosCard).join('')}
+    ${cur ? `<button class="add" data-pick="all">Lihat semua anak (${all.length} peranti)</button>` : `${(S.iphones || []).map(iosCard).join('')}
     <button class="add" data-modal="invite">+ Tambah peranti Android</button>
     <button class="add" data-modal="pc">+ Tambah PC Windows</button>
-    <button class="add" data-modal="iphone">+ Tambah iPhone / iPad</button>
+    <button class="add" data-modal="iphone">+ Tambah iPhone / iPad</button>`}
     <div style="height:70px"></div>
   </div>
-  ${ds.length > 1 ? `<button class="fab" data-modal="all">${ico('bolt', '#FBBF24', 20)}Semua peranti</button>` : ''}`;
+  ${!cur && ds.length > 1 ? `<button class="fab" data-modal="all">${ico('bolt', '#FBBF24', 20)}Semua peranti</button>` : ''}`;
 }
 
 function kid() {
@@ -1696,6 +1716,9 @@ document.addEventListener('click', async (e) => {
     const t = S.ios; S.modal = null; S.ios = null; render();
     try { await deleteDoc(doc(db, 'idns', t)); toast('✓ iPhone dibuang. Buang juga profil di iPhone itu (Settings › General › VPN & Device Management).'); } catch (e) { toast(errMsg(e)); }
     return; }
+  // Child picker on the home page: show all children or just one.
+  if ('pickopen' in d) { S.pickOpen = !S.pickOpen; return render(); }
+  if (d.pick) { S.pick = d.pick; S.pickOpen = false; try { localStorage.setItem('pk_pick', d.pick); } catch {} window.scrollTo(0, 0); return render(); }
   if (d.auth) { S.authMode = d.auth; S.authErr = ''; return render(); }
   if ('endreset' in d) { S.reset = null; history.replaceState(null, '', location.pathname); return render(); }
   if (d.tab) { S.tab = d.tab; if (d.tab !== 'kid') S.kid = d.tab === 'home' ? null : S.kid; window.scrollTo(0, 0); return render(); }

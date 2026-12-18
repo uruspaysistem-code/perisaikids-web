@@ -340,3 +340,28 @@ body:has(.fab) main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 .rot-grid button[aria-pressed="true"]{border-color:#4338CA;background:#EEF2FF}
 .rot-grid button[aria-pressed="true"] b{color:#4338CA}
 .rot-prev{font-size:13.5px;line-height:1.5;color:#475569;background:#F8FAFC;border-radius:12px;padding:10px 12px}
+/* ---- purple home with child picker */
+.pk-hero{background:linear-gradient(180deg,#8B6CF0 0%,#6A4BD8 62%,#5A3CC4 100%);padding:16px 16px 34px;color:#fff;display:flex;flex-direction:column;gap:10px}
+.pk-hero .hi{font-size:13px;color:#EDE7FF;font-weight:600;padding-left:4px}
+.pk-hero h1{margin:0;font-size:22px;font-weight:800;color:#fff}
+.pk-top{display:flex;align-items:center;gap:10px}
+.pk-hero .iconbtn{background:#fff;border:0;flex:none;width:48px;height:48px;border-radius:16px}
+.pk-pick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.38);background:rgba(255,255,255,.16);color:#fff;text-align:left;font:inherit;cursor:pointer}
+.pk-pick .av,.pk-opt .av{width:40px;height:40px;border-radius:20px;font-size:17px}
+.pk-pick .av{background:#fff;color:#5B3FC4}
+.pk-pick b{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:800;white-space:nowrap;overflow:hidden}
+.pk-pick small{display:block;font-size:13px;color:#F1ECFF;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-pick em,.pk-opt em{font-style:normal;font-size:12px;font-weight:700;padding:2px 7px;border-radius:8px;background:#fff;color:#4C3A99}
+.pk-pick em.low,.pk-opt em.low{color:#DC2626}
+.pk-list{background:#fff;border-radius:22px;padding:6px;display:flex;flex-direction:column;gap:2px;box-shadow:0 12px 28px rgba(40,20,110,.28)}
+.pk-opt{display:flex;align-items:center;gap:12px;padding:10px;border:2px solid transparent;border-radius:16px;background:none;text-align:left;color:#2E2563;width:100%;font:inherit;cursor:pointer}
+.pk-opt .av{background:#EDE7FF;color:#5B3FC4}
+.pk-opt.on{border-color:#6A4BD8;background:#F4F1FF}
+.pk-opt b{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800}
+.pk-opt em{background:#F1EEF9}
+.pk-opt small{display:block;font-size:13px;color:#5F5A7A;margin-top:1px}
+.pk-hero .stats{padding:4px 0 0}
+.pk-hero .stats div{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.26)}
+.pk-hero .stats b{color:#fff}.pk-hero .stats span{color:#F1ECFF}
+.pk-body{background:#F4F2FA;border-radius:28px 28px 0 0;margin-top:-22px;position:relative;padding-top:18px}
+.pk-body .trial{margin:0}
