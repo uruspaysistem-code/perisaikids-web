@@ -502,6 +502,16 @@ function weekText(c) {
 }
 // Blocked words: what the phone last reported, or what was just sent and not yet reported back.
 const kwList = (d) => (S.kwPend?.[d?.id] || d?.status?.cfg?.kw || []);
+// Blocked words on every selected device: each keeps its own list, changed by [fn].
+async function saveKwAll(fn, msg) {
+  const ds = selected().filter((x) => !isPC(x));
+  if (!ds.length) return toast('Tandakan sekurang-kurangnya satu peranti');
+  const at = Date.now(), b = writeBatch(db);
+  S.kwPend = { ...(S.kwPend || {}) };
+  ds.forEach((x) => { const list = fn(kwList(x)).slice(0, 100); S.kwPend[x.id] = list; b.update(devRef(x.id), { 'cmd.rules': { kw: list, n: nonce(), at } }); });
+  render();
+  try { await b.commit(); wake(ds.map((x) => x.id)); toast(msg + offNote(ds.map((x) => x.id))); } catch (e) { toast(errMsg(e)); }
+}
 function saveKw(d, list, msg) {
   S.kwPend = { ...(S.kwPend || {}), [d.id]: list };
   render();
@@ -1526,7 +1536,9 @@ function modalView() {
     <div class="wheelbox">${wheel()}<button class="cta" data-wapply>Guna pada ${n} peranti</button></div><span class="sub">App Disekat kekal tertutup. Pilih nilai tolak (−) untuk kurangkan masa hari ini.</span>`; }
   if (m === 'all') { const sel = selected(), ds = S.devices, off = sel.length ? '' : ' disabled';
     const mode = (attr, icon, color, bg, title, sub) => `<button class="am-mode" ${attr}${off}><span class="am-mi" style="background:${bg}">${ico(icon, color, 22)}</span><b>${title}</b><small>${sub}</small></button>`;
-    const row = (attr, icon, color, title, sub) => `<button class="li" ${attr}${off}><span class="fl-ic" style="background:${color}14">${ico(icon, color, 20)}</span><span class="t"><b>${title}</b><span>${sub}</span></span>${ico('chev', '#94A3B8', 18)}</button>`;
+    // Same rows, icons and order as one device's TETAPAN list.
+    const row = (attr, icon, title, sub, color) => `<button class="li" ${attr}${off}><span class="fl-ic">${ico(icon, color || '#4338CA', 20)}</span><span class="t"><b>${title}</b><span>${sub}</span></span>${ico('chev', '#94A3B8', 18)}</button>`;
+    const kwN = new Set(sel.flatMap((x) => kwList(x))).size;
     inner = `<h2>Semua peranti</h2>
     <div class="card" style="gap:10px;padding:14px;background:#F8FAFC;box-shadow:none;border:1px solid #EEF0F6">
       <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">${sel.length} daripada ${ds.length} peranti dipilih</b><button class="link" style="min-height:32px;font-size:13px;padding:0" data-selall>${sel.length === ds.length ? 'Kosongkan' : 'Pilih semua'}</button></div>
@@ -1539,13 +1551,31 @@ function modalView() {
     </div>
     <b class="am-h">Tetapan</b>
     <div class="list" style="border:1px solid #EEF0F6">
-      ${row('data-rulesall', 'ban', '#DC2626', 'Sekat app', 'Pilih app yang nak disekat')}
-      ${row('data-modal="limitsall"', 'hour', '#4338CA', 'Had masa', 'Had sehari dan jadual mingguan')}
-      ${row('data-modal="extraall"', 'time', '#0891B2', 'Masa hari ini', 'Beri bonus atau kurangkan masa')}
-      ${row('data-sched="all"', 'cal', '#7C3AED', 'Jadual', 'Waktu tidur, sekolah, belajar')}
-      ${row('data-modal="netall"', 'web', '#DC2626', 'Internet', 'Matikan atau hidupkan internet peranti dipilih')}
-    </div>
-    <span class="sub" style="text-align:center">${ico('web', '#15803D', 14)} Penapis web keluarga sentiasa ON</span>`; }
+      ${row('data-sched="all"', 'cal', 'Jadual', 'Waktu tidur, sekolah, belajar')}
+      ${row('data-rulesall', 'apps', 'App', 'Sekat atau benarkan app')}
+      ${row('data-modal="limitsall"', 'hour', 'Had masa', 'Had sehari dan jadual mingguan')}
+      ${row('data-modal="ytrall"', 'web', 'Mod Terhad YouTube', 'Tutup, Sederhana atau Ketat', '#64748B')}
+      ${row('data-modal="kwall"', 'ban', 'Kata kunci disekat', kwN ? kwN + ' perkataan disekat' : 'Tiada · contoh: ultraman', '#7C3AED')}
+      ${row('data-modal="weball"', 'web', 'Penapis web', 'ON · laman dewasa disekat', '#15803D')}
+      ${row('data-modal="netall"', 'web', 'Internet', 'Matikan atau hidupkan internet', '#15803D')}
+      ${row('data-modal="ringall"', 'ring', 'Bunyikan peranti', 'Bunyi kuat 5 minit untuk cari peranti, walaupun dalam mod senyap', '#0891B2')}
+      ${S.hardAllAsk ? row('data-hardall="on"', 'ban', 'Tekan sekali lagi untuk kunci penuh', 'Skrin terus gelap. Semua app (termasuk Dibenarkan) dan internet ditutup.', '#DC2626')
+        : row('data-hardall="ask"', 'ban', 'Kunci penuh', 'Skrin gelap, semua app dan internet ditutup. Panggilan dan SMS masih boleh. Perlukan v1.0.106.', '#991B1B')}
+      ${sel.some((x) => x.status?.hard) ? row('data-hardall="off"', 'unlock', 'Buka kunci penuh', 'Buka kunci penuh pada peranti dipilih', '#DC2626') : ''}
+    </div>`; }
+  if (m === 'ytrall') { const sel = selected(), vs = [...new Set(sel.map(ytrOf))];
+    inner = `<h2>Mod Terhad YouTube · ${sel.length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">${YTR_INFO} Perlukan PerisaiKids v1.0.110 dan penapis web ON.</p>${ytrBtns(vs.length === 1 ? vs[0] : -1, 'data-ytrall')}`; }
+  if (m === 'kwall') { const sel = selected(), all = [...new Set(sel.flatMap((x) => kwList(x)))];
+    inner = `<h2>Kata kunci disekat · ${sel.length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Perkataan yang ditambah di sini disekat di semua peranti dipilih. Video, carian atau laman yang memaparkannya ditutup serta-merta (YouTube, TikTok, Facebook, Instagram dan pelayar web). Perlukan PerisaiKids v1.0.108.</p>
+    <form id="kwallform" style="display:flex;flex-direction:column;gap:10px"><div class="field"><label for="kwain">Tambah perkataan</label><input id="kwain" maxlength="60" placeholder="Contoh: ultraman" autocomplete="off" required></div><button class="cta" type="submit">Tambah pada ${sel.length} peranti</button></form>
+    ${all.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px">${all.map((w) => `<button data-kwdelall="${esc(w)}" aria-label="Buang ${esc(w)}" style="min-height:40px;padding:0 12px;border-radius:12px;border:1px solid #C7D2FE;background:#EEF2FF;color:#3730A3;font:inherit;font-size:14px;font-weight:600;cursor:pointer">${esc(w)} ✕</button>`).join('')}</div>
+    <small style="color:#64748B;font-size:12.5px;line-height:1.5">Tekan perkataan untuk membuangnya dari semua peranti dipilih.</small>` : '<small style="color:#64748B;font-size:13px">Belum ada perkataan disekat.</small>'}`; }
+  if (m === 'weball') inner = `<h2>Penapis web · ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Penapis web keluarga sentiasa ON dan menyekat laman dewasa. Untuk matikannya sementara pada peranti dipilih, pilih tempoh dan masukkan kata laluan utama.</p>
+    <form id="weballform" style="display:flex;flex-direction:column;gap:12px"><div class="field"><label for="wpa">Kata laluan utama</label><input id="wpa" type="password" autocomplete="current-password" required></div>
+    <div class="opts" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button type="submit" data-webmin="15">15 min</button><button type="submit" data-webmin="30">30 min</button><button type="submit" data-webmin="60">1 jam</button></div></form>
+    <button data-cmdall="webon" style="min-height:48px;border-radius:14px;font-weight:700;font-size:15px;background:#DCFCE7;border:0;color:#14532D;font-family:inherit;cursor:pointer">Hidupkan semula penapis web</button>`;
+  if (m === 'ringall') inner = `<h2>Bunyikan ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Bunyi kuat selama 5 minit untuk mencari peranti, walaupun dalam mod senyap.</p>
+    <button class="cta" data-ringall="go">Bunyikan sekarang</button><button class="cta" style="background:#EEF2FF;color:#3730A3" data-ringall="stop">Hentikan bunyi</button>`;
   if (m === 'pause') inner = `<h2>Mod Bebas · ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Penapis web keluarga kekal ON.</p>${pick}<b style="font-size:14px">Sekatan ON semula secara automatik selepas:</b>${opts('data-pause')}`;
   const lockTxt = 'Semua app ditutup kecuali panggilan, SMS dan app Dibenarkan. Boleh dibuka dari dashboard, atau dengan PIN ibu bapa di peranti (30 minit). Kunci dibuka secara automatik selepas:';
   if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${lockTxt}</p>${opts('data-lock')}`;
@@ -1694,6 +1724,17 @@ document.addEventListener('submit', async (e) => {
       await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(S.user.email, $('#wp').value));
       S.modal = null; render();
       await sendCmd(S.kid, 'web', { min }, min >= WEB_FOREVER ? 'Penapis web keluarga OFF sehingga anda tekan Web ON' : `Penapis web keluarga OFF ${min} minit pada peranti ini`);
+    }
+    if (id === 'kwallform') {
+      const add = $('#kwain').value.split(',').map((w) => w.trim().toLowerCase()).filter((w) => w.length >= 2);
+      if (!add.length) return toast('Masukkan sekurang-kurangnya 2 huruf');
+      return saveKwAll((l) => [...new Set([...l, ...add])], `✓ "${add.join(', ')}" disekat pada peranti dipilih`);
+    }
+    if (id === 'weballform') {
+      const min = +(e.submitter?.dataset.webmin || 15);
+      await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(S.user.email, $('#wpa').value));
+      S.modal = null; render();
+      return sendCmdAll('web', { min }, `Penapis web keluarga OFF ${min >= 60 ? '1 jam' : min + ' minit'} pada peranti dipilih`);
     }
     if (id === 'kwform') {
       const d = S.devices.find((x) => x.id === S.kid); if (!d) return;
@@ -1985,6 +2026,18 @@ document.addEventListener('click', async (e) => {
     const m = +v; return sendCmdAll('netcut', { off: true, min: m }, m ? `🚫 Internet dimatikan ${m >= 60 ? m / 60 + ' jam' : m + ' minit'} untuk peranti dipilih` : '🚫 Internet dimatikan sehingga anda ON semula'); }
   if (d.cmdall && S.modal) { S.modal = null; render(); }
   if (d.cmdall === 'unlock') return sendCmdAll('lock', { min: 0 }, 'Kunci peranti dipilih dibuka');
+  if (d.cmdall === 'webon') return sendCmdAll('web', { min: 0 }, 'Penapis web keluarga ON semula pada peranti dipilih');
+  if (d.ytrall != null) { const v = +d.ytrall; S.ytrPend = { ...(S.ytrPend || {}) }; selected().forEach((x) => { S.ytrPend[x.id] = v; }); S.modal = null; render();
+    return sendCmdAll('rules', { ytr: v }, `✓ Mod Terhad YouTube ${YTR_NAME[v]} pada peranti dipilih`); }
+  if (d.kwdelall) { const w = d.kwdelall; return saveKwAll((l) => l.filter((x) => x !== w), `✓ "${w}" tidak lagi disekat pada peranti dipilih`); }
+  if (d.ringall) { const stop = d.ringall === 'stop'; S.modal = null; render();
+    return sendCmdAll('ring', { stop }, stop ? '✓ Arahan henti bunyi dihantar' : '🔔 Peranti dipilih akan berbunyi dalam beberapa saat (sehingga 5 minit)'); }
+  if (d.hardall) {
+    if (d.hardall === 'ask') { S.hardAllAsk = true; render(); setTimeout(() => { if (S.hardAllAsk) { S.hardAllAsk = false; render(); } }, 8000); return; }
+    S.hardAllAsk = false; S.modal = null; render();
+    return d.hardall === 'on' ? sendCmdAll('hard', { on: true }, '🔒 Kunci penuh pada peranti dipilih: skrin dipadam, semua app dan internet ditutup')
+      : sendCmdAll('hard', { on: false }, '🔓 Kunci penuh dibuka pada peranti dipilih');
+  }
   // Back to normal: lock off and app restrictions on again, in one go.
   if (d.cmdall === 'normal') {
     const ids = selected().map((x) => x.id), at = Date.now();
