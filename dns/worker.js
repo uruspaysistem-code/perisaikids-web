@@ -102,6 +102,8 @@ async function doh(req, url, token, ctx) {
     for (const d of (Array.isArray(p.sites) ? p.sites : [])) if (under(host, [d])) return answer(blocked(q, qi));
     if (off && !under(host, ALWAYS)) return answer(blocked(q, qi));
   }
+  // YouTube Restricted Mode from the dashboard (1 moderate, 2 strict): YouTube's own enforcement addresses.
+  if (!p.gone && p.ytr > 0 && YT_HOSTS.includes(host)) return answer(fixedA(q, qi, p.ytr >= 2 ? [216, 239, 38, 120] : [216, 239, 38, 119]));
   const up = under(host, allow) || under(host, ALWAYS) ? OPEN : FILTER;
   try {
     const r = await fetch(up, { method: 'POST', headers: { 'content-type': 'application/dns-message', accept: 'application/dns-message' }, body: q });
@@ -130,6 +132,16 @@ function blocked(q, qi) {
   out[2] = 0x81 | (q[2] & 0x01); out[3] = 0x80; // response, RD copied, RA, NOERROR
   out[6] = 0; out[7] = rd ? 1 : 0; out.fill(0, 8, 12);
   if (rd) { const a = qi.end; out.set([0xc0, 0x0c, 0, qi.type, 0, 1, 0, 0, 0, ANSWER_TTL, 0, rd], a); }
+  return out;
+}
+const YT_HOSTS = ['www.youtube.com', 'm.youtube.com', 'youtubei.googleapis.com', 'youtube.googleapis.com', 'www.youtube-nocookie.com'];
+// A → the given IPv4 address, anything else → no records (so the app connects over IPv4).
+function fixedA(q, qi, ip) {
+  const a = qi.type === 1, out = new Uint8Array(qi.end + (a ? 16 : 0));
+  out.set(q.slice(0, qi.end));
+  out[2] = 0x81 | (q[2] & 0x01); out[3] = 0x80;
+  out[6] = 0; out[7] = a ? 1 : 0; out.fill(0, 8, 12);
+  if (a) out.set([0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 1, 44, 0, 4, ...ip], qi.end);
   return out;
 }
 function servfail(q, qi) { const out = q.slice(0, qi.end); out[2] = 0x81 | (q[2] & 1); out[3] = 0x82; out.fill(0, 6, 12); return out; }

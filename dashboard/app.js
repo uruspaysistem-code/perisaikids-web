@@ -822,10 +822,19 @@ function iosView() {
     <div class="card" style="gap:8px;margin:0"><b style="font-size:15px">Sekat app</b><span style="font-size:13px;color:#475569">Tekan untuk sekat atau benarkan. Berkuat kuasa dalam 1 hingga 3 minit.</span>
       <div class="kids" style="flex-wrap:wrap">${IOS_APPS.map(([k, l]) => { const on = apps.includes(k); return `<button aria-pressed="${on}" data-iosapp="${k}" style="${on ? 'background:#FEE2E2;color:#991B1B;border-color:#FCA5A5' : ''}">${on ? '🚫 ' : ''}${l}</button>`; }).join('')}</div>
     </div>
+    <div class="card" style="gap:8px;margin:0"><b style="font-size:15px">Mod Terhad YouTube</b><span style="font-size:13px;color:#475569">${YTR_INFO}</span>
+      ${ytrBtns(p.ytr || 0, 'data-iosytr')}
+    </div>
     <div class="info" style="font-size:13px;line-height:1.5">Laman tidak sesuai untuk kanak-kanak sentiasa ditapis. Had masa dan kunci skrin iPhone: guna <b>Screen Time</b> Apple.</div>
     <button class="cta" style="background:#EEF2FF;color:#3730A3" data-iosqr="1">QR profil (pasang semula)</button>
     <button class="link" style="color:#B91C1C" data-iosdel="${S.iosDelAsk ? 'yes' : 'ask'}">${S.iosDelAsk ? 'Tekan sekali lagi untuk buang iPhone ini' : 'Buang iPhone ini dari dashboard'}</button>`;
 }
+// YouTube Restricted Mode, enforced by the web filter (Android VPN, iPhone Smart DNS): 0 off, 1 moderate, 2 strict.
+const YTR = [[0, 'Tutup'], [1, 'Sederhana'], [2, 'Ketat']];
+const YTR_NAME = { 0: 'Tutup', 1: 'Sederhana', 2: 'Ketat' };
+const YTR_INFO = 'YouTube menyembunyikan video yang tidak sesuai untuk kanak-kanak, dan anak tidak boleh mematikannya. Ketat menapis lebih banyak. Komen YouTube biasanya turut disembunyikan. Berkuat kuasa selepas YouTube ditutup dan dibuka semula.';
+const ytrBtns = (cur, attr) => `<div class="kids" style="flex-wrap:wrap">${YTR.map(([v, l]) => `<button aria-pressed="${cur === v}" ${attr}="${v}" style="${cur === v ? 'background:#4F46E5;color:#fff;border-color:#4F46E5' : ''}">${l}</button>`).join('')}</div>`;
+const ytrOf = (d) => (S.ytrPend?.[d?.id] ?? d?.status?.cfg?.ytr ?? 0);
 async function iosSave(fields, msg) {
   try { await updateDoc(doc(db, 'idns', S.ios), fields); if (msg) toast(msg); } catch (e) { toast(errMsg(e)); }
 }
@@ -1077,6 +1086,7 @@ function kid() {
       return `<div class="list">
       ${row(`data-sched="${d.id}"`, 'cal', 'Jadual', on.length ? on.map((r) => esc(schName(r)) + ' ' + jamS(r.start) + '–' + jamS(r.end)).join(' · ') : 'Tiada jadual ON')}
       ${row(`data-rules="${d.id}"`, 'apps', 'App', `${(c.blk || []).length} disekat · ${(c.alw || []).length} dibenarkan`)}
+      ${isPC(d) ? '' : row(`data-modal="ytr"`, 'web', 'Mod Terhad YouTube', YTR_NAME[ytrOf(d)] + (ytrOf(d) ? ' · video tidak sesuai disembunyikan' : ' · tekan untuk hidupkan'), ytrOf(d) ? '#15803D' : '#64748B')}
       ${isPC(d) ? '' : row(`data-modal="kw"`, 'ban', 'Kata kunci disekat', kwList(d).length ? esc(kwList(d).join(', ')) : 'Tiada · contoh: ultraman', '#7C3AED')}
       ${webOff ? row(`data-quick="webon" data-id="${d.id}"`, 'web', 'Penapis web OFF', 'Tekan untuk hidupkan semula sekarang', '#B91C1C')
         : row(`data-qmodal="weboff" data-id="${d.id}"`, 'web', 'Penapis web', 'ON · laman dewasa disekat', '#15803D')}
@@ -1558,6 +1568,7 @@ function modalView() {
   if (m === 'netoff') inner = `<h2>Matikan internet</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Semua app di <b>${esc(d?.name)}</b> tiada internet, termasuk WhatsApp. Panggilan telefon &amp; SMS biasa masih boleh, dan anda masih boleh kawal peranti ini.</p>
     <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[[15, '15 min'], [30, '30 min'], [60, '1 jam'], [120, '2 jam']].map(([v, l]) => `<button data-netoff="${v}" data-id="${d?.id}">${l}</button>`).join('')}</div>
     <button data-netoff="0" data-id="${d?.id}" style="min-height:48px;border-radius:14px;font-weight:700;font-size:15px;background:#fff;border:1.5px solid #FCA5A5;color:#B91C1C;font-family:inherit;cursor:pointer">Sehingga saya ON semula</button>`;
+  if (m === 'ytr') inner = `<h2>Mod Terhad YouTube</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">${YTR_INFO} Berfungsi di aplikasi YouTube dan YouTube dalam pelayar pada <b>${esc(d?.name)}</b>. Perlukan PerisaiKids v1.0.109 dan penapis web ON.</p>${ytrBtns(ytrOf(d), 'data-ytr')}`;
   if (m === 'kw') { const list = kwList(d);
     inner = `<h2>Kata kunci disekat</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Video, carian atau laman yang memaparkan perkataan ini akan ditutup serta-merta di <b>${esc(d?.name)}</b>. Berfungsi di YouTube, YouTube Kids, TikTok, Facebook, Instagram dan pelayar web. Perlukan PerisaiKids v1.0.108.</p>
     <form id="kwform" style="display:flex;flex-direction:column;gap:10px"><div class="field"><label for="kwin">Tambah perkataan</label><input id="kwin" maxlength="60" placeholder="Contoh: ultraman" autocomplete="off" required></div><button class="cta" type="submit">Tambah</button></form>
@@ -1738,6 +1749,11 @@ document.addEventListener('click', async (e) => {
     try { await deleteDoc(doc(db, 'idns', t)); toast('✓ iPhone dibuang. Buang juga profil di iPhone itu (Settings › General › VPN & Device Management).'); } catch (e) { toast(errMsg(e)); }
     return; }
   // Child picker on the home page: show all children or just one.
+  if (d.iosytr != null && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return; const v = +d.iosytr;
+    p.ytr = v; render(); return iosSave({ ytr: v }, `✓ Mod Terhad YouTube ${YTR_NAME[v]} di ${p.name}`); }
+  if (d.ytr != null && S.kid) { const dv = S.devices.find((x) => x.id === S.kid); if (!dv) return; const v = +d.ytr;
+    S.ytrPend = { ...(S.ytrPend || {}), [dv.id]: v }; S.modal = null; render();
+    return sendCmd(dv.id, 'rules', { ytr: v }, `✓ Mod Terhad YouTube ${YTR_NAME[v]} di ${dv.name}` + offNote([dv.id])); }
   if (d.kwdel && S.kid) { const dv = S.devices.find((x) => x.id === S.kid); if (!dv) return;
     return saveKw(dv, kwList(dv).filter((w) => w !== d.kwdel), `✓ "${d.kwdel}" tidak lagi disekat`); }
   if ('pickopen' in d) { S.pickOpen = !S.pickOpen; return render(); }
