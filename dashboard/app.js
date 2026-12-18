@@ -1005,6 +1005,7 @@ function kid() {
       <div class="av" style="width:40px;height:40px;border-radius:20px;background:${AVC[i % AVC.length]}">${esc((d.name || '?')[0].toUpperCase())}</div>
       <div class="grow"><h1>${esc(d.name)}</h1><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}${st.appVersion ? ' · v' + esc(st.appVersion) : ''}</small></div>${pill(d)}</div>
   <div class="body">
+    ${st.hard ? `<div class="banner" style="background:#FEE2E2;color:#991B1B">🔒 <b>Dikunci penuh.</b> Skrin, semua app dan internet ditutup. Buka dari butang <b>Dikunci penuh</b> di bawah, atau dengan PIN di peranti.</div>` : ''}
     ${askBox(d)}
     ${banners.map((b) => `<div class="banner" style="background:${b[0]};color:${b[1]}">${b[2]}</div>`).join('')}
     <div class="pk-lbl">STATUS &amp; MOD</div>
@@ -1025,6 +1026,9 @@ function kid() {
         : row(`data-qmodal="netoff" data-id="${d.id}"`, 'web', 'Internet', st.netCutBy === undefined && st.netcutOn === undefined ? 'Perlukan PerisaiKids v1.0.76 di peranti anak' : 'ON · tekan untuk matikan internet peranti ini', '#15803D')}
       ${isPC(d) ? '' : st.ringing ? row(`data-ring="stop" data-id="${d.id}"`, 'ring', 'Sedang berbunyi…', 'Tekan untuk hentikan bunyi', '#DC2626')
         : row(`data-ring="go" data-id="${d.id}"`, 'ring', 'Bunyikan peranti', 'Bunyi kuat 5 minit untuk cari peranti, walaupun dalam mod senyap', '#0891B2')}
+      ${isPC(d) ? '' : st.hard ? row(`data-hard="off" data-id="${d.id}"`, 'ban', 'Dikunci penuh', 'Tekan untuk buka kunci penuh', '#DC2626')
+        : S.hardAsk === d.id ? row(`data-hard="on" data-id="${d.id}"`, 'ban', 'Tekan sekali lagi untuk kunci penuh', 'Skrin terus gelap. Semua app (termasuk Dibenarkan) dan internet ditutup.', '#DC2626')
+        : row(`data-hard="ask" data-id="${d.id}"`, 'ban', 'Kunci penuh', 'Skrin gelap, semua app dan internet ditutup. Panggilan dan SMS masih boleh. Perlukan v1.0.106.', '#991B1B')}
       </div>`; })()}
     ${week.length ? `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">Masa skrin 7 hari</b><span class="sub">Purata ${fmt(Math.round(week.reduce((a, w) => a + (w.min || 0), 0) / week.length))}</span></div>
       <div class="chart">${week.map((w, k) => `<div><i style="height:${Math.max(4, Math.round((w.min || 0) / wmax * 110))}px;background:${k === week.length - 1 ? '#4F46E5' : (lim && w.min > lim ? '#FCA5A5' : '#C7D2FE')}"></i><span${k === week.length - 1 ? ' style="font-weight:700;color:#1E1B4B"' : ''}>${days[new Date(w.d + 'T12:00').getDay()]}</span></div>`).join('')}</div>
@@ -1830,6 +1834,13 @@ document.addEventListener('click', async (e) => {
   if (d.unallow) {
     await saveAllow((S.family?.webAllow || []).filter((x) => x !== d.unallow)); render();
     return toast(`${d.unallow} dibuang dari senarai`);
+  }
+  // "Kunci penuh": parent-only, separate from the ordinary Kunci. Two taps to turn on.
+  if (d.hard && d.id) {
+    if (d.hard === 'ask') { S.hardAsk = d.id; render(); setTimeout(() => { if (S.hardAsk === d.id) { S.hardAsk = null; render(); } }, 8000); return; }
+    S.hardAsk = null; render();
+    return d.hard === 'on' ? sendCmd(d.id, 'hard', { on: true }, '🔒 Kunci penuh: skrin dipadam, semua app dan internet ditutup')
+      : sendCmd(d.id, 'hard', { on: false }, '🔓 Kunci penuh dibuka');
   }
   if (d.askok) return askAnswer(d.askok, true);
   if (d.askno) return askAnswer(d.askno, false);
