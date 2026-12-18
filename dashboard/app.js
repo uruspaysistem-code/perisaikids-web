@@ -502,7 +502,6 @@ function weekText(c) {
   return weekOrder().map((i) => HARI[i + 1] + ' ' + fmt(wk[i])).join(' · ');
 }
 // App updates: a phone is behind when Play told it there's a newer version, or another Android phone in the family runs a newer one.
-const verNum = (v) => String(v || '').split('.').reduce((a, x) => a * 1000 + (parseInt(x, 10) || 0), 0);
 const newestAndroid = () => S.devices.filter((x) => !isPC(x)).reduce((m, x) => Math.max(m, verNum(x.status?.appVersion)), 0);
 const outdated = (d) => !isPC(d) && !!d?.status?.appVersion && (d.status.updAvail === true || verNum(d.status.appVersion) < newestAndroid());
 // Blocked words: what the phone last reported, or what was just sent and not yet reported back.
