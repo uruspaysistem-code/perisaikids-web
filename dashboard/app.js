@@ -117,7 +117,7 @@ const S = { sel: loadSel(), reset: null, tab: new URLSearchParams(location.searc
 let unsubs = [];
 function stopListeners() { unsubs.forEach((u) => u()); unsubs = []; if (evUnsub) { evUnsub(); evUnsub = null; } }
 
-const ONLINE_MS = 35 * 60 * 1000; // phones report every 15 min (and at once on any change)
+const ONLINE_MS = 25 * 60 * 1000; // phones report every 15 min (and at once on any change)
 function devState(d) {
   const st = d.status || {};
   // Latest sign of life: the full report (every 15 min) or the live "now using" update, whichever is newer.
@@ -142,7 +142,10 @@ function devState(d) {
     pausedUntil = pc.min > 0 ? pc.at + pc.min * 60000 : 4e12;
   }
   const st2 = { ...st, paused, pausedUntil };
-  return { st: st2, seen, online, webOff, locked, lockWait, protectedOk: st.protected !== false && !webOff };
+  // Bonus sent but not yet received by the phone (pause is acknowledged; extra is judged by time).
+  const ex = d.cmd?.extra;
+  const bonusWait = (pending(pc, 'pause') && paused) || !!(ex && ex.min > 0 && ex.at && Date.now() - ex.at < 24 * 3600000 && ex.at - 120000 > seen);
+  return { st: st2, seen, online, webOff, locked, lockWait, bonusWait, protectedOk: st.protected !== false && !webOff };
 }
 const MISSING = { usage: 'Akses penggunaan', accessibility: 'Kebolehcapaian (Accessibility)', web: 'Penapis web keluarga (VPN)', admin: 'Pentadbir peranti',
   pcui: 'Paparan PerisaiKids di PC tidak berjalan (log keluar dan masuk semula)', pcadmin: 'Akaun Windows anak ialah Administrator: tukar ke akaun biasa' };
@@ -159,10 +162,12 @@ function seenText(ms) {
   if (!ms) return 'Belum bersambung · buka PerisaiKids di peranti anak (perlu internet)';
   const m = Math.round((Date.now() - ms) / 60000);
   if (m < 2) return 'Dilihat sekarang';
-  if (m < 60) return `Dilihat ${m} min lalu`;
+  // No report for a while: say plainly the device has no connection, so changes won't arrive yet.
+  const off = Date.now() - ms >= ONLINE_MS ? 'Tiada sambungan · dilihat ' : 'Dilihat ';
+  if (m < 60) return `${off}${m} min lalu`;
   const h = Math.round(m / 60);
-  if (h < 24) return `Dilihat ${h} jam lalu`;
-  return 'Dilihat ' + new Date(ms).toLocaleDateString('ms-MY');
+  if (h < 24) return `${off}${h} jam lalu`;
+  return off + new Date(ms).toLocaleDateString('ms-MY');
 }
 // Protection turned off on a phone (accessibility off or killed): the most important thing to tell a parent.
 const guardOff = (d) => (d.status?.missing || []).includes('accessibility');
@@ -192,18 +197,20 @@ function activeSched(st) {
 }
 // One answer per card: can the child use apps right now? Colour = the answer, label = the reason.
 function cardState(d) {
-  const { st, seen, online, locked, lockWait } = devState(d);
+  const { st, seen, online, locked, lockWait, bonusWait } = devState(d);
   const lim = st.limitMin || 0, used = usedOf(st);
   const t = (ms) => jam(ms);
   if (!seen) return ['off', 'clock', 'Menunggu sambungan'];
   if (guardOff(d)) return ['danger', 'alert', 'Perlindungan dimatikan'];
-  if (locked) return ['closed', 'lock', (lockWait ? 'Sedang dikunci…' : 'Dikunci') + (st.lockedUntil ? ' · hingga ' + t(st.lockedUntil) : '')];
+  // Bonus given but the phone hasn't received it: say so instead of showing the old state.
+  if (bonusWait) return online ? ['free', 'clock', 'Bonus sedang dihantar…'] : ['off', 'wifi', 'Bonus menunggu · peranti tiada sambungan'];
+  if (locked) return ['closed', 'lock', (lockWait ? 'Sedang dikunci…' : 'Dikunci') + (st.lockedUntil ? ' · hingga ' + t(st.lockedUntil) : '') + (online ? '' : ' · tiada sambungan')];
   // Opened for a while (bonus, PIN or an older Mod Bebas): shown as Bonus with the time left.
   if (st.paused) return ['free', 'time', st.pausedUntil && st.pausedUntil < 4e12 ? 'Bonus · baki ' + fmt(Math.max(1, Math.ceil((st.pausedUntil - Date.now()) / 60000))) : 'Bonus · tiada had masa'];
   const sc = activeSched(st);
   if (sc) return ['closed', 'moon', schName(sc) + ' · hingga ' + jamS(sc.end)];
   if (lim && used >= lim && !oldCount(st)) return ['closed', 'time', 'Masa habis hari ini'];
-  if (!online) return ['off', 'wifi', 'Luar talian · ' + seenText(seen).replace('Dilihat ', '')];
+  if (!online) return ['off', 'wifi', seenText(seen)];
   return ['open', 'check', lim ? 'Terbuka · baki ' + fmt(Math.max(0, lim - used)) : 'Terbuka · tiada had masa'];
 }
 const ST_ICON = { clock: '⏳', alert: '⚠️', lock: '🔒', unlock: '🔓', moon: '🌙', time: '⌛', wifi: '📵', check: '✅' };
@@ -226,7 +233,7 @@ function pill(d) {
     return `<span class="pill" style="color:#92400E;background:#FEF3C7">● ${st.pauseKeep ? 'App dibuka (kecuali Disekat)' : 'Semua app dibuka'}${u}</span>`; }
   if (guardOff(d)) return '<span class="pill bad">⚠️ Perlindungan dimatikan</span>';
   if (st.protected === false) return `<span class="pill bad">● ${esc(missingShort(st))}</span>`;
-  if (!online) return '<span class="pill off">● Luar talian</span>';
+  if (!online) return '<span class="pill off">● Tiada sambungan</span>';
   return '<span class="pill ok">● Dilindungi</span>';
 }
 const AVC = ['#E0E7FF;color:#4338CA', '#FFEDD5;color:#C2410C', '#DCFCE7;color:#15803D', '#DBEAFE;color:#1D4ED8', '#FCE7F3;color:#BE185D'];
