@@ -499,6 +499,13 @@ function weekText(c) {
   if (splitOk(wk, 'js')) return fmt(wk[0]) + ' Ahad–Khamis · ' + fmt(wk[4]) + ' Jumaat & Sabtu';
   return weekOrder().map((i) => HARI[i + 1] + ' ' + fmt(wk[i])).join(' · ');
 }
+// Blocked words: what the phone last reported, or what was just sent and not yet reported back.
+const kwList = (d) => (S.kwPend?.[d?.id] || d?.status?.cfg?.kw || []);
+function saveKw(d, list, msg) {
+  S.kwPend = { ...(S.kwPend || {}), [d.id]: list };
+  render();
+  return sendCmd(d.id, 'rules', { kw: list }, msg + offNote([d.id]));
+}
 // Sends this phone's app rules again with some fields changed (limit ON/OFF, minutes, weekly limits).
 function sendRules(id, patch, msg) {
   const c = S.devices.find((x) => x.id === id)?.status?.cfg || {}, cat = catsFrom(id);
@@ -1070,6 +1077,7 @@ function kid() {
       return `<div class="list">
       ${row(`data-sched="${d.id}"`, 'cal', 'Jadual', on.length ? on.map((r) => esc(schName(r)) + ' ' + jamS(r.start) + '–' + jamS(r.end)).join(' · ') : 'Tiada jadual ON')}
       ${row(`data-rules="${d.id}"`, 'apps', 'App', `${(c.blk || []).length} disekat · ${(c.alw || []).length} dibenarkan`)}
+      ${isPC(d) ? '' : row(`data-modal="kw"`, 'ban', 'Kata kunci disekat', kwList(d).length ? esc(kwList(d).join(', ')) : 'Tiada · contoh: ultraman', '#7C3AED')}
       ${webOff ? row(`data-quick="webon" data-id="${d.id}"`, 'web', 'Penapis web OFF', 'Tekan untuk hidupkan semula sekarang', '#B91C1C')
         : row(`data-qmodal="weboff" data-id="${d.id}"`, 'web', 'Penapis web', 'ON · laman dewasa disekat', '#15803D')}
       ${isPC(d) ? '' : st.netCutUntil > Date.now() ? row(`data-quick="netcutend" data-id="${d.id}"`, 'web', 'Internet OFF', (st.netCutUntil > Date.now() + 365 * 864e5 ? 'Sehingga anda ON semula' : 'Hingga ' + t(st.netCutUntil)) + ' · tekan untuk ON sekarang', '#DC2626')
@@ -1550,7 +1558,12 @@ function modalView() {
   if (m === 'netoff') inner = `<h2>Matikan internet</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Semua app di <b>${esc(d?.name)}</b> tiada internet, termasuk WhatsApp. Panggilan telefon &amp; SMS biasa masih boleh, dan anda masih boleh kawal peranti ini.</p>
     <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[[15, '15 min'], [30, '30 min'], [60, '1 jam'], [120, '2 jam']].map(([v, l]) => `<button data-netoff="${v}" data-id="${d?.id}">${l}</button>`).join('')}</div>
     <button data-netoff="0" data-id="${d?.id}" style="min-height:48px;border-radius:14px;font-weight:700;font-size:15px;background:#fff;border:1.5px solid #FCA5A5;color:#B91C1C;font-family:inherit;cursor:pointer">Sehingga saya ON semula</button>`;
-  if (m === 'rename') inner = `<h2>Tukar nama</h2><form id="renameform" style="display:flex;flex-direction:column;gap:12px"><div class="field"><label for="rn">Nama peranti</label><input id="rn" value="${esc(d?.name)}" maxlength="30" required></div><button class="cta" type="submit">Simpan</button></form>`;
+  if (m === 'kw') { const list = kwList(d);
+    inner = `<h2>Kata kunci disekat</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Video, carian atau laman yang memaparkan perkataan ini akan ditutup serta-merta di <b>${esc(d?.name)}</b>. Berfungsi di YouTube, YouTube Kids, TikTok, Facebook, Instagram dan pelayar web. Perlukan PerisaiKids v1.0.108.</p>
+    <form id="kwform" style="display:flex;flex-direction:column;gap:10px"><div class="field"><label for="kwin">Tambah perkataan</label><input id="kwin" maxlength="60" placeholder="Contoh: ultraman" autocomplete="off" required></div><button class="cta" type="submit">Tambah</button></form>
+    ${list.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px">${list.map((w) => `<button data-kwdel="${esc(w)}" aria-label="Buang ${esc(w)}" style="min-height:40px;padding:0 12px;border-radius:12px;border:1px solid #C7D2FE;background:#EEF2FF;color:#3730A3;font:inherit;font-size:14px;font-weight:600;cursor:pointer">${esc(w)} ✕</button>`).join('')}</div>
+    <small style="color:#64748B;font-size:12.5px;line-height:1.5">Tekan perkataan untuk membuangnya. Ejaan berbeza seperti "ultra man" dan "ultra-man" turut disekat.</small>` : '<small style="color:#64748B;font-size:13px">Belum ada perkataan disekat.</small>'}`; }
+  if (m === 'rename') inner =`<h2>Tukar nama</h2><form id="renameform" style="display:flex;flex-direction:column;gap:12px"><div class="field"><label for="rn">Nama peranti</label><input id="rn" value="${esc(d?.name)}" maxlength="30" required></div><button class="cta" type="submit">Simpan</button></form>`;
   if (m === 'remove') inner = `<h2>Benarkan buang PerisaiKids</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Selepas ini, PerisaiKids boleh dibuang dari <b>${esc(d?.name)}</b> dalam masa 10 minit (Tetapan › Buang PerisaiKids). Peranti perlu ada internet.</p>
     <form id="removeform" style="display:flex;flex-direction:column;gap:12px"><div class="field"><label for="mp">Kata laluan utama</label><input id="mp" type="password" autocomplete="current-password" required></div><button class="cta" style="background:#B91C1C" type="submit">Benarkan 10 minit</button></form>`;
   if (m === 'unpair') inner = `<h2>Putuskan ${esc(d?.name)}?</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Peranti ini tidak lagi dikawal dari dashboard. Perlindungan pada peranti tetap berjalan dengan tetapan terakhir.</p><button class="cta" style="background:#B91C1C" data-unpair>Putuskan</button>`;
@@ -1670,6 +1683,13 @@ document.addEventListener('submit', async (e) => {
       S.modal = null; render();
       await sendCmd(S.kid, 'web', { min }, min >= WEB_FOREVER ? 'Penapis web keluarga OFF sehingga anda tekan Web ON' : `Penapis web keluarga OFF ${min} minit pada peranti ini`);
     }
+    if (id === 'kwform') {
+      const d = S.devices.find((x) => x.id === S.kid); if (!d) return;
+      const add = $('#kwin').value.split(',').map((w) => w.trim().toLowerCase()).filter((w) => w.length >= 2);
+      if (!add.length) return toast('Masukkan sekurang-kurangnya 2 huruf');
+      const list = [...new Set([...kwList(d), ...add])].slice(0, 100);
+      return saveKw(d, list, `✓ "${add.join(', ')}" disekat di ${d.name}`);
+    }
     if (id === 'renameform') { await updateDoc(devRef(S.kid), { name: $('#rn').value.trim() }); S.modal = null; render(); }
     if (id === 'removeform') {
       await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(S.user.email, $('#mp').value));
@@ -1718,6 +1738,8 @@ document.addEventListener('click', async (e) => {
     try { await deleteDoc(doc(db, 'idns', t)); toast('✓ iPhone dibuang. Buang juga profil di iPhone itu (Settings › General › VPN & Device Management).'); } catch (e) { toast(errMsg(e)); }
     return; }
   // Child picker on the home page: show all children or just one.
+  if (d.kwdel && S.kid) { const dv = S.devices.find((x) => x.id === S.kid); if (!dv) return;
+    return saveKw(dv, kwList(dv).filter((w) => w !== d.kwdel), `✓ "${d.kwdel}" tidak lagi disekat`); }
   if ('pickopen' in d) { S.pickOpen = !S.pickOpen; return render(); }
   if (d.pick) { S.pick = d.pick; S.pickOpen = false; try { localStorage.setItem('pk_pick', d.pick); } catch {} window.scrollTo(0, 0); return render(); }
   if (d.auth) { S.authMode = d.auth; S.authErr = ''; return render(); }
