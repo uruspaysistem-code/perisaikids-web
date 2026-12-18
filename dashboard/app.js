@@ -447,10 +447,29 @@ function nowLine(d, big) {
   const icon = n.p ? `<i class="ai" data-icp="${esc(n.p)}">${esc((n.l || '?')[0].toUpperCase())}</i>` : '';
   return `<div class="fl-now${n.off ? ' idle' : ''}${big ? '' : ' sm'}"><i class="dot"></i>${icon}<span class="grow"><span>${what}</span><small>${since} · live</small></span></div>`;
 }
+// Line under the device name on home cards: the header already says the state and time left,
+// so this says what happens next (or how much of today's limit is used) instead of repeating it.
+function nextText(d) {
+  const { st, locked } = devState(d);
+  const lim = st.limitMin || 0, used = usedOf(st), now = Date.now();
+  if (locked) return st.lockedUntil && st.lockedUntil < 4e12 ? 'Dibuka semula ' + jam(st.lockedUntil) : 'Kekal dikunci sehingga anda buka';
+  if (st.paused) {
+    if (!st.pausedUntil || st.pausedUntil >= 4e12) return 'Sehingga anda tekan Ikut peraturan';
+    const end = st.pausedUntil;
+    const after = st.locked && (!st.lockedUntil || st.lockedUntil > end) ? 'dikunci semula'
+      : activeSched(st) ? 'ikut jadual'
+      : lim && !oldCount(st) ? (used >= lim ? 'masa habis' : 'baki had harian ' + fmt(lim - used)) : 'ikut peraturan';
+    return 'Tamat ' + jam(end) + ' · lepas tu ' + after;
+  }
+  if (activeSched(st)) return lim && !oldCount(st) ? (used >= lim ? 'Had harian habis' : 'Baki had harian ' + fmt(lim - used)) : 'Ikut jadual';
+  if (oldCount(st)) return 'Had masa perlu v1.0.63';
+  if (!lim) return 'Tiada had harian';
+  return used >= lim ? 'Tekan ± Masa untuk tambah masa' : 'Guna ' + fmt(used) + ' daripada ' + fmt(lim);
+}
 function deviceBox(d, link) {
   const { st, seen, locked } = devState(d);
   const lim = st.limitMin || 0, used = st.usedMin || 0;
-  const color = locked ? '#1E1B4B' : lim && used >= lim ? '#DC2626' : '#4338CA';
+  const color = locked ? '#1E1B4B' : st.paused ? '#B45309' : lim && used >= lim ? '#DC2626' : '#4338CA';
   if (!link) {
     // Phone page: status (same colours as the home cards) and one mode switch. Time lives in timeBox().
     const paused = !!st.paused;
@@ -464,7 +483,7 @@ function deviceBox(d, link) {
   }
   return `<div class="fl-dev">
     <${link ? `button data-kid="${d.id}"` : 'div'} class="fl-devrow">${ico(isPC(d) ? 'pc' : 'phone', '#334155', 30)}
-      <div class="grow"><b>${esc(d.name)}${isPC(d) ? ' <small class="pcchip">PC</small>' : ''}</b><span style="color:${color}">${locked ? 'Dikunci' : leftText(st)}</span><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}</small></div>
+      <div class="grow"><b>${esc(d.name)}${isPC(d) ? ' <small class="pcchip">PC</small>' : ''}</b><span style="color:${color}">${nextText(d)}</span><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}</small></div>
       ${link ? ico('chev', '#94A3B8', 20) : pill(d)}</${link ? 'button' : 'div'}>
     ${nowLine(d, false)}
     ${seen ? `<div class="fl-btns">${locked ? `<button class="fl-btn on" data-quick="unlock" data-id="${d.id}">${ico('unlock', '#fff', 18)}Buka kunci</button>` : `<button class="fl-btn" data-qmodal="lock" data-id="${d.id}">${ico('lock', '#3730A3', 18)}Kunci</button>`}
