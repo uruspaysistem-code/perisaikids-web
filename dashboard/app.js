@@ -449,7 +449,7 @@ function deviceBox(d, link) {
     ${seen ? `<div class="pk-segs" role="group" aria-label="Mod peranti">
       ${seg('data-qmodal="lock"', 'lock', 'Kunci', locked, 'k')}
       ${seg('data-quick="normal"', 'set', 'Ikut peraturan', !locked && !paused, 'b')}
-      ${seg('data-qmodal="pause"', 'unlock', 'Bebas', paused && !locked, 'f')}
+      ${seg('data-qmodal="bonus1"', 'time', 'Bonus', false, 'f')}
     </div><small class="pk-hint">Ikut peraturan = had masa, jadual &amp; app Disekat berjalan seperti biasa.</small>` : ''}</div>`;
   }
   return `<div class="fl-dev">
@@ -1482,6 +1482,8 @@ function modalView() {
   if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${lockTxt}</p>${opts('data-lock')}`;
   const selNames = selected().map((x) => esc(x.name)).join(', ');
   if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${lockTxt}</p>${opts('data-lockall')}`;
+  if (m === 'bonus1') inner = `<h2>Bonus · ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Peranti terus dibuka selama masa bonus, walaupun sedang dikunci, dalam waktu jadual atau masa dah habis. App Disekat kekal tertutup. Selepas bonus habis, peraturan biasa berjalan semula.</p>
+    <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[[15, '+15 minit'], [30, '+30 minit'], [60, '+1 jam'], [120, '+2 jam']].map(([v, l]) => `<button data-bonus1="${v}">${l}</button>`).join('')}</div>`;
   // Bonus for the selected devices: always opens them for that long (Kunci, jadual or time up), then the rules come back.
   if (m === 'bonusall') inner = `<h2>Bonus · ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. Peranti terus dibuka selama masa bonus, walaupun sedang dikunci, dalam waktu jadual atau masa dah habis. App Disekat kekal tertutup. Selepas bonus habis, peraturan biasa berjalan semula.</p>
     <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[[15, '+15 minit'], [30, '+30 minit'], [60, '+1 jam'], [120, '+2 jam']].map(([v, l]) => `<button data-extraall="${v}">${l}</button>`).join('')}</div>`;
@@ -1844,6 +1846,12 @@ document.addEventListener('click', async (e) => {
     S.hardAsk = null; render();
     return d.hard === 'on' ? sendCmd(d.id, 'hard', { on: true }, '🔒 Kunci penuh: skrin dipadam, semua app dan internet ditutup')
       : sendCmd(d.id, 'hard', { on: false }, '🔓 Kunci penuh dibuka');
+  }
+  // Bonus for one device: always opens it (Kunci, jadual or time up) for that long.
+  if (d.bonus1 && S.kid) {
+    const v = +d.bonus1, dv = S.devices.find((x) => x.id === S.kid), t = v >= 60 ? v / 60 + ' jam' : v + ' minit'; S.modal = null; render();
+    if (bonusOpens(dv)) return sendCmd(S.kid, 'pause', { min: v, keep: true }, `✓ Bonus ${t}: peranti dibuka sekarang`);
+    return sendCmd(S.kid, 'extra', { min: bonusMin(dv, v), fromNow: v, day: new Date().toISOString().slice(0, 10) }, `✓ Bonus ${t} untuk ${dv?.name || 'peranti'}`);
   }
   if (d.askok) return askAnswer(d.askok, true);
   if (d.askno) return askAnswer(d.askno, false);
