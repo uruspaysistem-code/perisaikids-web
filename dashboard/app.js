@@ -452,19 +452,19 @@ function nowLine(d, big) {
 function nextText(d) {
   const { st, locked } = devState(d);
   const lim = st.limitMin || 0, used = usedOf(st), now = Date.now();
-  if (locked) return st.lockedUntil && st.lockedUntil < 4e12 ? 'Dibuka semula ' + jam(st.lockedUntil) : 'Kekal dikunci sehingga anda buka';
+  if (locked) return st.lockedUntil && st.lockedUntil < 4e12 ? 'Dibuka semula pada ' + jam(st.lockedUntil) : 'Dikunci sehingga dibuka oleh ibu bapa';
   if (st.paused) {
-    if (!st.pausedUntil || st.pausedUntil >= 4e12) return 'Sehingga anda tekan Ikut peraturan';
+    if (!st.pausedUntil || st.pausedUntil >= 4e12) return 'Sehingga ibu bapa tekan Ikut peraturan';
     const end = st.pausedUntil;
-    const after = st.locked && (!st.lockedUntil || st.lockedUntil > end) ? 'dikunci semula'
+    const after = (st.locked && (!st.lockedUntil || st.lockedUntil > end)) || (lim && !oldCount(st) && used >= lim) ? 'dikunci semula'
       : activeSched(st) ? 'ikut jadual'
-      : lim && !oldCount(st) ? (used >= lim ? 'masa habis' : 'baki had harian ' + fmt(lim - used)) : 'ikut peraturan';
-    return 'Tamat ' + jam(end) + ' · lepas tu ' + after;
+      : lim && !oldCount(st) ? 'baki had harian ' + fmt(lim - used) : 'ikut peraturan';
+    return 'Hingga ' + jam(end) + ', kemudian ' + after;
   }
-  if (activeSched(st)) return lim && !oldCount(st) ? (used >= lim ? 'Had harian habis' : 'Baki had harian ' + fmt(lim - used)) : 'Ikut jadual';
+  if (activeSched(st)) return lim && !oldCount(st) ? (used >= lim ? 'Had harian telah tamat' : 'Baki had harian ' + fmt(lim - used)) : 'Ikut jadual';
   if (oldCount(st)) return 'Had masa perlu v1.0.63';
   if (!lim) return 'Tiada had harian';
-  return used >= lim ? 'Tekan ± Masa untuk tambah masa' : 'Guna ' + fmt(used) + ' daripada ' + fmt(lim);
+  return used >= lim ? 'Had harian telah tamat' : 'Digunakan ' + fmt(used) + ' daripada ' + fmt(lim);
 }
 function deviceBox(d, link) {
   const { st, seen, locked } = devState(d);
