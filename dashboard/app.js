@@ -449,7 +449,7 @@ function deviceBox(d, link) {
     ${seen ? `<div class="pk-segs" role="group" aria-label="Mod peranti">
       ${seg('data-qmodal="lock"', 'lock', 'Kunci', locked, 'k')}
       ${seg('data-quick="normal"', 'set', 'Ikut peraturan', !locked && !paused, 'b')}
-      ${seg('data-qmodal="bonus1"', 'time', 'Bonus', false, 'f')}
+      ${seg('data-qmodal="today"', 'time', 'Bonus', false, 'f')}
     </div><small class="pk-hint">Ikut peraturan = had masa, jadual &amp; app Disekat berjalan seperti biasa.</small>` : ''}</div>`;
   }
   return `<div class="fl-dev">
@@ -1466,7 +1466,7 @@ function modalView() {
     <div class="am-modes">
       ${mode('data-modal="lockall"', 'lock', '#fff', '#1E1B4B', 'Kunci', 'peranti dikunci')}
       ${mode('data-cmdall="normal"', 'set', '#fff', '#4F46E5', 'Ikut peraturan', 'had &amp; jadual')}
-      ${mode('data-modal="bonusall"', 'time', '#fff', '#D97706', 'Bonus', 'buka sekarang')}
+      ${mode('data-modal="extraall"', 'time', '#fff', '#D97706', 'Bonus', 'buka sekarang')}
     </div>
     <b class="am-h">Tetapan</b>
     <div class="list" style="border:1px solid #EEF0F6">
