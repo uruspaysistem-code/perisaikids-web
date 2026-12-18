@@ -400,6 +400,8 @@ const verNum = (v) => (String(v || '0').split('.').map((x) => parseInt(x, 10) ||
 const oldCount = (st) => !!st.appVersion && verNum(st.appVersion) < verNum('1.0.61') && !st.cfg?.all;
 const usedOf = (st) => (oldCount(st) ? Math.max(st.usedMin || 0, (st.topApps || []).reduce((a, x) => a + (x.min || 0), 0)) : (st.usedMin || 0));
 function leftText(st) {
+  // During a bonus the phone is open until the bonus ends: show that, same as the card header.
+  if (st.paused && st.pausedUntil > Date.now()) return st.pausedUntil < 4e12 ? 'Bonus · baki ' + fmt(Math.max(1, Math.ceil((st.pausedUntil - Date.now()) / 60000))) : 'Bonus · tiada had masa';
   if (oldCount(st)) return 'Had masa perlu v1.0.63';
   const lim = st.limitMin || 0, used = st.usedMin || 0;
   if (!lim) return 'Tiada had masa';
@@ -423,7 +425,7 @@ function timeBox(d) {
   return `<div class="card pk-time">
     <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px">
       <div><span class="pk-big">${oldCount(st) ? '±' : ''}${fmt(used)}</span>${lim ? ` <span class="sub">/ ${fmt(lim)}</span>` : ''}
-        <div style="font-size:13px;font-weight:700;color:${col};margin-top:4px">${!lim ? 'Tiada had masa' : left > 0 ? 'Baki ' + fmt(left) : 'Masa habis hari ini'}</div></div>
+        <div style="font-size:13px;font-weight:700;color:${col};margin-top:4px">${st.paused && st.pausedUntil > Date.now() ? leftText(st) + (lim ? ' · had harian ' + (left > 0 ? 'baki ' + fmt(left) : 'habis') : '') : !lim ? 'Tiada had masa' : left > 0 ? 'Baki ' + fmt(left) : 'Masa habis hari ini'}</div></div>
       <div class="fl-apps">${top.map((a) => `<i${a.p ? ` data-icp="${esc(a.p)}"` : ''} title="${esc(a.label)}">${esc((a.label || '?')[0].toUpperCase())}</i>`).join('')}</div>
     </div>
     ${lim ? `<div class="pk-bar"><i style="width:${pct}%;background:${col}"></i></div>` : ''}
