@@ -198,7 +198,8 @@ function cardState(d) {
   if (!seen) return ['off', 'clock', 'Menunggu sambungan'];
   if (guardOff(d)) return ['danger', 'alert', 'Perlindungan dimatikan'];
   if (locked) return ['closed', 'lock', (lockWait ? 'Sedang dikunci…' : 'Dikunci') + (st.lockedUntil ? ' · hingga ' + t(st.lockedUntil) : '')];
-  if (st.paused) return ['free', 'unlock', 'Mod Bebas' + (st.pausedUntil && st.pausedUntil < 4e12 ? ' · hingga ' + t(st.pausedUntil) : '')];
+  // Opened for a while (bonus, PIN or an older Mod Bebas): shown as Bonus with the time left.
+  if (st.paused) return ['free', 'time', st.pausedUntil && st.pausedUntil < 4e12 ? 'Bonus · baki ' + fmt(Math.max(1, Math.ceil((st.pausedUntil - Date.now()) / 60000))) : 'Bonus · tiada had masa'];
   const sc = activeSched(st);
   if (sc) return ['closed', 'moon', schName(sc) + ' · hingga ' + jamS(sc.end)];
   if (lim && used >= lim && !oldCount(st)) return ['closed', 'time', 'Masa habis hari ini'];
@@ -1877,7 +1878,7 @@ document.addEventListener('click', async (e) => {
   if (d.netoff !== undefined) { const m = +d.netoff; S.modal = null; render();
     return sendCmd(d.id, 'netcut', { off: true, min: m }, m ? `🚫 Internet dimatikan ${m >= 60 ? m / 60 + ' jam' : m + ' minit'}` : '🚫 Internet dimatikan sehingga anda ON semula'); }
   if (d.pausefor) { const m = +d.pausefor; S.modal = null; render();
-    return sendCmd(d.id, 'pause', { min: m, keep: true }, `Mod Bebas ${m === 60 ? '1 jam' : m + ' minit'}: semua app (kecuali Disekat) dibuka, kemudian kembali ke mod Biasa`); }
+    return sendCmd(d.id, 'pause', { min: m, keep: true }, `Bonus ${m === 60 ? '1 jam' : m + ' minit'}: peranti dibuka (kecuali app Disekat), kemudian peraturan biasa berjalan semula`); }
   if (d.pause) { const m = +d.pause; S.modal = null; render(); return sendCmd(S.kid, 'pause', { min: m, keep: S.pkeep !== false }, pmsg(m, '')); }
   if (d.cmd === 'resume') return sendCmd(S.kid, 'pause', { min: 0 }, 'Sekatan aplikasi ON semula');
   if (d.cmd === 'webon') return sendCmd(S.kid, 'web', { min: 0 }, 'Penapis web keluarga ON semula');
