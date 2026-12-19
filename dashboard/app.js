@@ -132,6 +132,8 @@ function devState(d) {
   const ack = st.ack || null;
   const pending = (c, k) => !!(c && c.at && Date.now() - c.at < 24 * 3600000 && (ack ? ack[k] !== c.n : c.at - 120000 > seen));
   const lockWait = pending(lc, 'lock');
+  // Kunci penuh (from the Kunci sheet) is a lock too: cards show it as locked, with Buka kunci.
+  const hard = !!st.hard;
   if (lockWait) locked = lc.min !== 0 && !(lc.from > Date.now()) && (lc.min < 0 || (lc.from || lc.at) + lc.min * 60000 > Date.now());
   // Lock set for a later time: locked only once that time has come; until then the cards say when it starts.
   const lockFrom = lc && lc.min !== 0 && lc.from && Date.now() - lc.at < 48 * 3600000 ? lc.from : 0;
@@ -157,7 +159,7 @@ function devState(d) {
   // Bonus sent but not yet received by the phone (pause is acknowledged; extra is judged by time).
   const ex = d.cmd?.extra;
   const bonusWait = (pending(pc, 'pause') && paused) || !!(ex && ex.min > 0 && ex.at && Date.now() - ex.at < 24 * 3600000 && ex.at - 120000 > seen);
-  return { st: st2, seen, online, webOff, locked, lockWait, bonusWait, protectedOk: st.protected !== false && !webOff };
+  return { st: st2, seen, online, webOff, locked: locked || hard, hard, lockWait, bonusWait, protectedOk: st.protected !== false && !webOff };
 }
 const MISSING = { usage: 'Akses penggunaan', accessibility: 'Kebolehcapaian (Accessibility)', web: 'Penapis web keluarga (VPN)', admin: 'Pentadbir peranti',
   pcui: 'Paparan PerisaiKids di PC tidak berjalan (log keluar dan masuk semula)', pcadmin: 'Akaun Windows anak ialah Administrator: tukar ke akaun biasa' };
@@ -209,13 +211,14 @@ function activeSched(st) {
 }
 // One answer per card: can the child use apps right now? Colour = the answer, label = the reason.
 function cardState(d) {
-  const { st, seen, online, locked, lockWait, bonusWait } = devState(d);
+  const { st, seen, online, locked, hard, lockWait, bonusWait } = devState(d);
   const lim = st.limitMin || 0, used = usedOf(st);
   const t = (ms) => jam(ms);
   if (!seen) return ['off', 'clock', 'Menunggu sambungan'];
   if (guardOff(d)) return ['danger', 'alert', 'Perlindungan dimatikan'];
   // Bonus given but the phone hasn't received it: say so instead of showing the old state.
   if (bonusWait) return online ? ['free', 'clock', 'Bonus sedang dihantar…'] : ['off', 'wifi', 'Bonus menunggu · peranti tiada sambungan'];
+  if (hard) return ['closed', 'lock', 'Dikunci penuh' + (online ? '' : ' · tiada sambungan')];
   if (locked) return ['closed', 'lock', (lockWait ? 'Sedang dikunci…' : 'Dikunci') + (st.lockedUntil ? ' · hingga ' + t(st.lockedUntil) : '') + (online ? '' : ' · tiada sambungan')];
   // Opened for a while (bonus, PIN or an older Mod Bebas): shown as Bonus with the time left.
   if (st.paused) return ['free', 'time', st.pausedUntil && st.pausedUntil < 4e12 ? 'Bonus · baki ' + fmt(Math.max(1, Math.ceil((st.pausedUntil - Date.now()) / 60000))) : 'Bonus · tiada had masa'];
@@ -1225,7 +1228,7 @@ function kid() {
       <div class="av" style="width:40px;height:40px;border-radius:20px;background:${AVC[i % AVC.length]}">${esc((d.name || '?')[0].toUpperCase())}</div>
       <div class="grow"><h1>${esc(d.name)}</h1><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}${st.appVersion ? ' · v' + esc(st.appVersion) : ''}</small></div>${pill(d)}</div>
   <div class="body">
-    ${st.hard ? `<div class="banner" style="background:#FEE2E2;color:#991B1B">🔒 <b>Dikunci penuh.</b> Skrin, semua app dan internet ditutup. Buka dari butang <b>Dikunci penuh</b> di bawah, atau dengan PIN di peranti.</div>` : ''}
+    ${st.hard ? `<div class="banner" style="background:#FEE2E2;color:#991B1B">🔒 <b>Dikunci penuh.</b> Skrin, semua app dan internet ditutup. Buka dengan butang <b>Buka kunci</b>, atau dengan PIN di peranti.</div>` : ''}
     ${askBox(d)}
     ${banners.map((b) => `<div class="banner" style="background:${b[0]};color:${b[1]}">${b[2]}</div>`).join('')}
     <div class="pk-lbl">STATUS &amp; MOD</div>
@@ -1249,9 +1252,7 @@ function kid() {
         : row(`data-qmodal="netoff" data-id="${d.id}"`, 'web', 'Internet', st.netCutBy === undefined && st.netcutOn === undefined ? 'Perlukan PerisaiKids v1.0.76 di peranti anak' : 'ON · tekan untuk matikan internet peranti ini', '#15803D')}
       ${isPC(d) ? '' : st.ringing ? row(`data-ring="stop" data-id="${d.id}"`, 'ring', 'Sedang berbunyi…', 'Tekan untuk hentikan bunyi', '#DC2626')
         : row(`data-ring="go" data-id="${d.id}"`, 'ring', 'Bunyikan peranti', 'Bunyi kuat 5 minit untuk cari peranti, walaupun dalam mod senyap', '#0891B2')}
-      ${isPC(d) ? '' : st.hard ? row(`data-hard="off" data-id="${d.id}"`, 'ban', 'Dikunci penuh', 'Tekan untuk buka kunci penuh', '#DC2626')
-        : S.hardAsk === d.id ? row(`data-hard="on" data-id="${d.id}"`, 'ban', 'Tekan sekali lagi untuk kunci penuh', 'Skrin terus gelap. Semua app (termasuk Dibenarkan) dan internet ditutup.', '#DC2626')
-        : row(`data-hard="ask" data-id="${d.id}"`, 'ban', 'Kunci penuh', 'Skrin gelap, semua app dan internet ditutup. Panggilan dan SMS masih boleh. Perlukan v1.0.106.', '#991B1B')}
+      
       </div>`; })()}
     ${week.length ? `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">Masa skrin 7 hari</b><span class="sub">Purata ${fmt(Math.round(week.reduce((a, w) => a + (w.min || 0), 0) / week.length))}</span></div>
       <div class="chart">${week.map((w, k) => `<div><i style="height:${Math.max(4, Math.round((w.min || 0) / wmax * 110))}px;background:${k === week.length - 1 ? '#4F46E5' : (lim && w.min > lim ? '#FCA5A5' : '#C7D2FE')}"></i><span${k === week.length - 1 ? ' style="font-weight:700;color:#1E1B4B"' : ''}>${days[new Date(w.d + 'T12:00').getDay()]}</span></div>`).join('')}</div>
@@ -1723,9 +1724,7 @@ function modalView() {
       ${row('data-modal="netall"', 'web', 'Internet', 'Matikan atau hidupkan internet', '#15803D')}
       ${row('data-updall', 'down', 'Kemas kini aplikasi', sel.some(outdated) ? sel.filter(outdated).length + ' peranti guna versi lama · tekan untuk minta kemas kini' : 'Minta peranti dipilih semak kemas kini', sel.some(outdated) ? '#B45309' : '#64748B')}
       ${row('data-modal="ringall"', 'ring', 'Bunyikan peranti', 'Bunyi kuat 5 minit untuk cari peranti, walaupun dalam mod senyap', '#0891B2')}
-      ${S.hardAllAsk ? row('data-hardall="on"', 'ban', 'Tekan sekali lagi untuk kunci penuh', 'Skrin terus gelap. Semua app (termasuk Dibenarkan) dan internet ditutup.', '#DC2626')
-        : row('data-hardall="ask"', 'ban', 'Kunci penuh', 'Skrin gelap, semua app dan internet ditutup. Panggilan dan SMS masih boleh. Perlukan v1.0.106.', '#991B1B')}
-      ${sel.some((x) => x.status?.hard) ? row('data-hardall="off"', 'unlock', 'Buka kunci penuh', 'Buka kunci penuh pada peranti dipilih', '#DC2626') : ''}
+
     </div>`; }
   if (m === 'ytrall') { const sel = selected(), vs = [...new Set(sel.map(ytrOf))];
     inner = `<h2>Mod Terhad YouTube · ${sel.length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">${YTR_INFO} Perlukan PerisaiKids v1.0.110 dan penapis web ON.</p>${ytrBtns(vs.length === 1 ? vs[0] : -1, 'data-ytrall')}`; }
@@ -1748,12 +1747,21 @@ function modalView() {
     <b style="font-size:15px">2. Tekan tempoh kunci untuk hantar:</b>`;
   const lockOpts = (attr) => `<div class="opts"><button ${attr}="30">Kunci 30 minit</button><button ${attr}="60">Kunci 1 jam</button><button ${attr}="120">Kunci 2 jam</button><button ${attr}="-1">Kunci sehingga dibuka</button></div>`;
   if (m === 'unlock') inner = `<h2>Buka kunci ${esc(d?.name)}</h2>
-    <button class="cta" data-quick="unlock" data-id="${d?.id}">Buka sekarang</button>
+    <button class="cta" data-quick="unlock" data-id="${d?.id}">Buka sekarang</button>` + (d?.status?.hard ? '<p style="margin:0;color:#475569;font-size:13.5px">Peranti ini dalam <b>Kunci penuh</b>. Buka sekarang membuka kunci penuh dan kunci biasa.</p>' : `
     <div class="field"><label for="unlockat">Atau buka pada jam</label><input id="unlockat" type="time"><small>Peranti kekal dikunci dan dibuka sendiri pada jam ini (hari ini, atau esok jika jam itu sudah lepas).</small></div>
-    <button class="cta" style="background:#EEF2FF;color:#3730A3" data-unlockat>Tetapkan jam buka kunci</button>`;
-  if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${lockTxt}</p>${lockAt}${lockOpts('data-lock')}`;
+    <button class="cta" style="background:#EEF2FF;color:#3730A3" data-unlockat>Tetapkan jam buka kunci</button>`);
+  // One Kunci sheet with two kinds: ordinary Kunci, or Kunci penuh (dark screen, every app and the internet off).
+  const full = S.lockKind === 'penuh';
+  const kinds = (show) => show ? `<div class="pk-segs" role="radiogroup" aria-label="Jenis kunci">
+      <button class="pk-seg k${full ? '' : ' on'}" role="radio" aria-checked="${!full}" data-lockkind="biasa">${ico('lock', full ? '#1E1B4B' : '#fff', 18)}Kunci biasa</button>
+      <button class="pk-seg k${full ? ' on' : ''}" role="radio" aria-checked="${full}" data-lockkind="penuh">${ico('ban', full ? '#fff' : '#1E1B4B', 18)}Kunci penuh</button></div>` : '';
+  const fullTxt = 'Skrin gelap. Semua app (termasuk app Dibenarkan) dan internet ditutup. Panggilan dan SMS masih boleh. Hanya dibuka oleh ibu bapa (butang Buka kunci atau PIN di peranti); Bonus tidak membukanya.';
+  if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2>${kinds(!isPC(d))}<p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${full && !isPC(d) ? fullTxt : lockTxt}</p>`
+    + (full && !isPC(d) ? `<button class="cta" style="background:#991B1B" data-hard="on" data-id="${d?.id}">Kunci penuh sehingga dibuka</button>` : lockAt + lockOpts('data-lock'));
   const selNames = selected().map((x) => esc(x.name)).join(', ');
-  if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${lockTxt}</p>${lockAt}${lockOpts('data-lockall')}`;
+  const anyPhone = selected().some((x) => !isPC(x));
+  if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2>${kinds(anyPhone)}<p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${full && anyPhone ? fullTxt + ' PC tidak terlibat.' : lockTxt}</p>`
+    + (full && anyPhone ? '<button class="cta" style="background:#991B1B" data-hardall="on">Kunci penuh sehingga dibuka</button>' : lockAt + lockOpts('data-lockall'));
   // iPhone: Kunci and Bonus open their own sheet, like the Android device sheet.
   const ip = S.iphones?.find((x) => x.id === S.ios);
   if (m === 'iosapps' && ip) { const apps = ip.apps || [];
@@ -2147,7 +2155,7 @@ document.addEventListener('click', async (e) => {
     if ('rent' in d) { R.entOn = !R.entOn; return saveRules(R.entOn ? '✓ Had masa skrin ON dan dihantar ke peranti' : '✓ Had masa skrin OFF dan dihantar ke peranti'); }
   }
   if (d.kid) { S.kid = d.kid; S.tab = 'kid'; window.scrollTo(0, 0); return render(); }
-  if (d.qmodal) { S.kid = d.id; S.modal = d.qmodal; S.wv = null; S.wk = null; render(); if (d.qmodal !== 'unlock' && d.qmodal !== 'lock') setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
+  if (d.qmodal) { S.kid = d.id; S.modal = d.qmodal; S.lockKind = null; S.wv = null; S.wk = null; render(); if (d.qmodal !== 'unlock' && d.qmodal !== 'lock') setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
   // "Buka kunci pada jam…": the lock now ends at that time (works on every app version: it is a lock that ends then).
   if ('unlockat' in d && S.kid) {
     const v = document.getElementById('unlockat')?.value;
@@ -2159,12 +2167,16 @@ document.addEventListener('click', async (e) => {
   }
   if (d.quick) {
     S.kid = d.id;
-    if (d.quick === 'unlock') { if (S.modal === 'unlock') { S.modal = null; render(); } return sendCmd(d.id, 'lock', { min: 0 }, 'Kunci peranti dibuka'); }
+    if (d.quick === 'unlock') { if (S.modal === 'unlock') { S.modal = null; render(); }
+      // Buka kunci opens a Kunci penuh too.
+      if (S.devices.find((x) => x.id === d.id)?.status?.hard) sendCmd(d.id, 'hard', { on: false }, '🔓 Kunci penuh dibuka');
+      return sendCmd(d.id, 'lock', { min: 0 }, 'Kunci peranti dibuka'); }
     if (d.quick === 'normal') {
       const at = Date.now();
       try {
-        const ex = S.devices.find((x) => x.id === d.id)?.status?.extraMin || 0;
+        const dv = S.devices.find((x) => x.id === d.id), ex = dv?.status?.extraMin || 0;
         await updateDoc(devRef(d.id), { 'cmd.lock': { min: 0, n: nonce(), at }, 'cmd.pause': { min: 0, n: nonce(), at },
+          ...(dv?.status?.hard ? { 'cmd.hard': { on: false, n: nonce(), at } } : {}),
           ...(ex > 0 ? { 'cmd.extra': { min: -ex, day: new Date().toISOString().slice(0, 10), n: nonce(), at } } : {}) });
         wake([d.id]); toast('✓ Ikut peraturan: had masa, jadual & app Disekat berjalan semula');
       } catch (err) { toast(errMsg(err)); }
@@ -2176,7 +2188,8 @@ document.addEventListener('click', async (e) => {
     if (d.quick === 'webon') return sendCmd(d.id, 'web', { min: 0 }, 'Penapis web keluarga ON semula');
   }
   if (d.go === 'pin') { S.tab = 'pin'; return render(); }
-  if (d.modal) { if (d.modal === 'today' || d.modal === 'extraall') S.wv = null; if (d.modal === 'week') S.wk = null; if (d.modal === 'limitsall') S.wkAll = null; S.modal = d.modal; render(); if (d.modal !== 'lockall') setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
+  if (d.lockkind) { S.lockKind = d.lockkind; return render(); }
+  if (d.modal) { S.lockKind = null; if (d.modal === 'today' || d.modal === 'extraall') S.wv = null; if (d.modal === 'week') S.wk = null; if (d.modal === 'limitsall') S.wkAll = null; S.modal = d.modal; render(); if (d.modal !== 'lockall') setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
   if (d.act) { S.actKid = d.act; return render(); }
   if (d.sel) { const ids = selected().map((x) => x.id); S.sel = ids.includes(d.sel) ? ids.filter((x) => x !== d.sel) : [...ids, d.sel]; saveSel(); return render(); }
   if ('selall' in d) { S.sel = selected().length === S.devices.length ? [] : null; saveSel(); return render(); }
@@ -2191,7 +2204,7 @@ document.addEventListener('click', async (e) => {
   // "Kunci penuh": parent-only, separate from the ordinary Kunci. Two taps to turn on.
   if (d.hard && d.id) {
     if (d.hard === 'ask') { S.hardAsk = d.id; render(); setTimeout(() => { if (S.hardAsk === d.id) { S.hardAsk = null; render(); } }, 8000); return; }
-    S.hardAsk = null; render();
+    S.hardAsk = null; S.modal = null; S.lockKind = null; render();
     return d.hard === 'on' ? sendCmd(d.id, 'hard', { on: true }, '🔒 Kunci penuh: skrin dipadam, semua app dan internet ditutup')
       : sendCmd(d.id, 'hard', { on: false }, '🔓 Kunci penuh dibuka');
   }
@@ -2234,7 +2247,8 @@ document.addEventListener('click', async (e) => {
     return sendCmd(S.kid, 'lock', { min: m, ...(from ? { from } : {}) }, (from ? `Peranti akan dikunci pada ${jam(from)}` : 'Peranti dikunci') + (m < 0 ? ' sehingga anda buka' : ` ${m} minit`)); }
   if (d.lockall) { const m = +d.lockall, from = lockFromInput(); S.modal = null; render();
     return sendCmdAll('lock', { min: m, ...(from ? { from } : {}) }, (from ? `Peranti dipilih akan dikunci pada ${jam(from)}` : 'Peranti dipilih dikunci') + (m < 0 ? ' sehingga anda buka' : ` ${m} minit`)); }
-  if (d.cmd === 'unlock') return sendCmd(S.kid, 'lock', { min: 0 }, 'Kunci peranti dibuka');
+  if (d.cmd === 'unlock') { if (S.devices.find((x) => x.id === S.kid)?.status?.hard) sendCmd(S.kid, 'hard', { on: false }, '🔓 Kunci penuh dibuka');
+    return sendCmd(S.kid, 'lock', { min: 0 }, 'Kunci peranti dibuka'); }
   if (d.okseen) { try { localStorage.setItem('pk_ok_seen', d.okseen); } catch {} return render(); }
   if (d.copyinv) { try { await navigator.clipboard.writeText(d.copyinv); toast('Kod disalin'); } catch { toast('Kod: ' + d.copyinv); } return; }
   if (d.delinv) { const inv = { ...(S.family?.invites || {}) }; delete inv[d.delinv]; await updateDoc(doc(db, 'families', S.user.uid), { invites: inv }); S.modal = null; render(); return toast('Kod dibatalkan'); }
@@ -2242,7 +2256,8 @@ document.addEventListener('click', async (e) => {
     if (v === 'on') return sendCmdAll('netcut', { stop: true }, '🌐 Internet dihidupkan semula untuk peranti dipilih');
     const m = +v; return sendCmdAll('netcut', { off: true, min: m }, m ? `🚫 Internet dimatikan ${m >= 60 ? m / 60 + ' jam' : m + ' minit'} untuk peranti dipilih` : '🚫 Internet dimatikan sehingga anda ON semula'); }
   if (d.cmdall && S.modal) { S.modal = null; render(); }
-  if (d.cmdall === 'unlock') return sendCmdAll('lock', { min: 0 }, 'Kunci peranti dipilih dibuka');
+  if (d.cmdall === 'unlock') { if (selected().some((x) => x.status?.hard)) sendCmdAll('hard', { on: false }, '🔓 Kunci penuh dibuka pada peranti dipilih');
+    return sendCmdAll('lock', { min: 0 }, 'Kunci peranti dipilih dibuka'); }
   if (d.cmdall === 'webon') return sendCmdAll('web', { min: 0 }, 'Penapis web keluarga ON semula pada peranti dipilih');
   if (d.ytrall != null) { const v = +d.ytrall; S.ytrPend = { ...(S.ytrPend || {}) }; selected().forEach((x) => { S.ytrPend[x.id] = v; }); S.modal = null; render();
     return sendCmdAll('rules', { ytr: v }, `✓ Mod Terhad YouTube ${YTR_NAME[v]} pada peranti dipilih`); }
@@ -2267,7 +2282,8 @@ document.addEventListener('click', async (e) => {
       // Strictly the rules again: lock off, Bebas off, and today's bonus cancelled, so a device over its limit closes.
       let bonus = 0;
       ids.forEach((id) => {
-        const ex = S.devices.find((x) => x.id === id)?.status?.extraMin || 0, ch = { 'cmd.lock': { min: 0, n: nonce(), at }, 'cmd.pause': { min: 0, n: nonce(), at } };
+        const dv = S.devices.find((x) => x.id === id), ex = dv?.status?.extraMin || 0, ch = { 'cmd.lock': { min: 0, n: nonce(), at }, 'cmd.pause': { min: 0, n: nonce(), at } };
+        if (dv?.status?.hard) ch['cmd.hard'] = { on: false, n: nonce(), at }; // a Kunci penuh ends too
         if (ex > 0) { ch['cmd.extra'] = { min: -ex, day: new Date().toISOString().slice(0, 10), n: nonce(), at }; bonus++; }
         b.update(devRef(id), ch);
       });
