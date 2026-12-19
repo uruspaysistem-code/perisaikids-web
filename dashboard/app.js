@@ -1607,16 +1607,19 @@ function modalView() {
   if (m === 'ringall') inner = `<h2>Bunyikan ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Bunyi kuat selama 5 minit untuk mencari peranti, walaupun dalam mod senyap.</p>
     <button class="cta" data-ringall="go">Bunyikan sekarang</button><button class="cta" style="background:#EEF2FF;color:#3730A3" data-ringall="stop">Hentikan bunyi</button>`;
   if (m === 'pause') inner = `<h2>Mod Bebas · ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Penapis web keluarga kekal ON.</p>${pick}<b style="font-size:14px">Sekatan ON semula secara automatik selepas:</b>${opts('data-pause')}`;
-  const lockTxt = 'Semua app ditutup kecuali panggilan, SMS dan app Dibenarkan. Boleh dibuka dari dashboard, atau dengan PIN ibu bapa di peranti (30 minit). Kunci dibuka secara automatik selepas:';
+  const lockTxt = 'Semua app ditutup kecuali panggilan, SMS dan app Dibenarkan. Boleh dibuka dari dashboard, atau dengan PIN ibu bapa di peranti (30 minit). Kunci dibuka secara automatik selepas tempoh yang dipilih.';
   // "Kunci pada jam…": empty = lock now; a time = the lock starts then (today, or tomorrow if that time has passed).
-  const lockAt = `<div class="field"><label for="lockat">Mula kunci pada jam</label><input id="lockat" type="time"><small>Biarkan kosong untuk kunci sekarang. Perlukan PerisaiKids v1.0.113 (telefon) atau v1.0.7 (PC).</small></div>`;
+  // Step 1: when the lock starts (optional). Step 2: tap how long it lasts: that tap sends it.
+  const lockAt = `<div class="field"><label for="lockat">1. Mula kunci pada jam (pilihan)</label><input id="lockat" type="time"><small>Biarkan kosong untuk kunci sekarang. Perlukan PerisaiKids v1.0.113 (telefon) atau v1.0.7 (PC).</small></div>
+    <b style="font-size:15px">2. Tekan tempoh kunci untuk hantar:</b>`;
+  const lockOpts = (attr) => `<div class="opts"><button ${attr}="30">Kunci 30 minit</button><button ${attr}="60">Kunci 1 jam</button><button ${attr}="120">Kunci 2 jam</button><button ${attr}="-1">Kunci sehingga dibuka</button></div>`;
   if (m === 'unlock') inner = `<h2>Buka kunci ${esc(d?.name)}</h2>
     <button class="cta" data-quick="unlock" data-id="${d?.id}">Buka sekarang</button>
     <div class="field"><label for="unlockat">Atau buka pada jam</label><input id="unlockat" type="time"><small>Peranti kekal dikunci dan dibuka sendiri pada jam ini (hari ini, atau esok jika jam itu sudah lepas).</small></div>
     <button class="cta" style="background:#EEF2FF;color:#3730A3" data-unlockat>Tetapkan jam buka kunci</button>`;
-  if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${lockTxt}</p>${lockAt}${opts('data-lock')}`;
+  if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${lockTxt}</p>${lockAt}${lockOpts('data-lock')}`;
   const selNames = selected().map((x) => esc(x.name)).join(', ');
-  if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${lockTxt}</p>${lockAt}${opts('data-lockall')}`;
+  if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${lockTxt}</p>${lockAt}${lockOpts('data-lockall')}`;
   if (m === 'bonus1') inner = `<h2>Bonus · ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Peranti terus dibuka selama masa bonus, walaupun sedang dikunci, dalam waktu jadual atau had harian telah tamat. App Disekat kekal tertutup. Selepas bonus tamat, peraturan biasa berjalan semula.</p>
     <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[[15, '+15 minit'], [30, '+30 minit'], [60, '+1 jam'], [120, '+2 jam']].map(([v, l]) => `<button data-bonus1="${v}">${l}</button>`).join('')}</div>`;
   // Bonus for the selected devices: always opens them for that long (Kunci, jadual or time up), then the rules come back.
@@ -1977,7 +1980,7 @@ document.addEventListener('click', async (e) => {
     if ('rent' in d) { R.entOn = !R.entOn; return saveRules(R.entOn ? '✓ Had masa skrin ON dan dihantar ke peranti' : '✓ Had masa skrin OFF dan dihantar ke peranti'); }
   }
   if (d.kid) { S.kid = d.kid; S.tab = 'kid'; window.scrollTo(0, 0); return render(); }
-  if (d.qmodal) { S.kid = d.id; S.modal = d.qmodal; S.wv = null; S.wk = null; render(); if (d.qmodal !== 'unlock') setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
+  if (d.qmodal) { S.kid = d.id; S.modal = d.qmodal; S.wv = null; S.wk = null; render(); if (d.qmodal !== 'unlock' && d.qmodal !== 'lock') setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
   // "Buka kunci pada jam…": the lock now ends at that time (works on every app version: it is a lock that ends then).
   if ('unlockat' in d && S.kid) {
     const v = document.getElementById('unlockat')?.value;
@@ -2006,7 +2009,7 @@ document.addEventListener('click', async (e) => {
     if (d.quick === 'webon') return sendCmd(d.id, 'web', { min: 0 }, 'Penapis web keluarga ON semula');
   }
   if (d.go === 'pin') { S.tab = 'pin'; return render(); }
-  if (d.modal) { if (d.modal === 'today' || d.modal === 'extraall') S.wv = null; if (d.modal === 'week') S.wk = null; if (d.modal === 'limitsall') S.wkAll = null; S.modal = d.modal; render(); setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
+  if (d.modal) { if (d.modal === 'today' || d.modal === 'extraall') S.wv = null; if (d.modal === 'week') S.wk = null; if (d.modal === 'limitsall') S.wkAll = null; S.modal = d.modal; render(); if (d.modal !== 'lockall') setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
   if (d.act) { S.actKid = d.act; return render(); }
   if (d.sel) { const ids = selected().map((x) => x.id); S.sel = ids.includes(d.sel) ? ids.filter((x) => x !== d.sel) : [...ids, d.sel]; saveSel(); return render(); }
   if ('selall' in d) { S.sel = selected().length === S.devices.length ? [] : null; saveSel(); return render(); }
