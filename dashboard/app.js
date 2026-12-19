@@ -472,6 +472,7 @@ function nextText(d) {
   const { st, locked } = devState(d);
   const lim = st.limitMin || 0, used = usedOf(st), now = Date.now();
   if (locked) return st.lockedUntil && st.lockedUntil < 4e12 ? 'Dibuka semula pada ' + jam(st.lockedUntil) : 'Dikunci sehingga dibuka oleh ibu bapa';
+  if (st.hardFrom > now) return 'Kunci penuh pada ' + jam(st.hardFrom);
   if (st.lockFrom) return 'Akan dikunci pada ' + jam(st.lockFrom);
   if (st.paused) {
     if (!st.pausedUntil || st.pausedUntil >= 4e12) return 'Sehingga ibu bapa tekan Ikut peraturan';
@@ -1743,9 +1744,10 @@ function modalView() {
   const lockTxt = 'Semua app ditutup kecuali panggilan, SMS dan app Dibenarkan. Boleh dibuka dari dashboard, atau dengan PIN ibu bapa di peranti (30 minit). Kunci dibuka secara automatik selepas tempoh yang dipilih.';
   // "Kunci pada jam…": empty = lock now; a time = the lock starts then (today, or tomorrow if that time has passed).
   // Step 1: when the lock starts (optional). Step 2: tap how long it lasts: that tap sends it.
-  const lockAt = `<div class="field"><label for="lockat">1. Mula kunci pada jam (pilihan)</label><input id="lockat" type="time"><small>Biarkan kosong untuk kunci sekarang. Perlukan PerisaiKids v1.0.113 (telefon) atau v1.0.7 (PC).</small></div>
-    <b style="font-size:15px">2. Tekan tempoh kunci untuk hantar:</b>`;
-  const lockOpts = (attr) => `<div class="opts"><button ${attr}="30">Kunci 30 minit</button><button ${attr}="60">Kunci 1 jam</button><button ${attr}="120">Kunci 2 jam</button><button ${attr}="-1">Kunci sehingga dibuka</button></div>`;
+  // Step 1: when the lock starts (optional). Step 2: the button that sends it; its label follows the chosen time.
+  const lockAt = (full) => `<div class="field"><label for="lockat">1. Mula kunci pada jam (pilihan)</label><input id="lockat" type="time"><small>Biarkan kosong untuk kunci sekarang. ${full ? 'Kunci penuh pada jam perlukan PerisaiKids v1.0.117.' : 'Perlukan PerisaiKids v1.0.113 (telefon) atau v1.0.7 (PC).'}</small></div>
+    <b style="font-size:15px" id="lockstep">2. ${full ? 'Tekan butang di bawah untuk hantar:' : 'Tekan tempoh kunci untuk hantar:'}</b>`;
+  const lockOpts = (attr) => `<div class="opts">${[[30, 'Kunci 30 minit'], [60, 'Kunci 1 jam'], [120, 'Kunci 2 jam'], [-1, 'Kunci sehingga dibuka']].map(([v, l]) => `<button ${attr}="${v}" data-l="${l}">${l}</button>`).join('')}</div>`;
   if (m === 'unlock') inner = `<h2>Buka kunci ${esc(d?.name)}</h2>
     <button class="cta" data-quick="unlock" data-id="${d?.id}">Buka sekarang</button>` + (d?.status?.hard ? '<p style="margin:0;color:#475569;font-size:13.5px">Peranti ini dalam <b>Kunci penuh</b>. Buka sekarang membuka kunci penuh dan kunci biasa.</p>' : `
     <div class="field"><label for="unlockat">Atau buka pada jam</label><input id="unlockat" type="time"><small>Peranti kekal dikunci dan dibuka sendiri pada jam ini (hari ini, atau esok jika jam itu sudah lepas).</small></div>
@@ -1757,11 +1759,11 @@ function modalView() {
       <button class="pk-seg k${full ? ' on' : ''}" role="radio" aria-checked="${full}" data-lockkind="penuh">${ico('ban', full ? '#fff' : '#1E1B4B', 18)}Kunci penuh</button></div>` : '';
   const fullTxt = 'Skrin gelap. Semua app (termasuk app Dibenarkan) dan internet ditutup. Panggilan dan SMS masih boleh. Hanya dibuka oleh ibu bapa (butang Buka kunci atau PIN di peranti); Bonus tidak membukanya.';
   if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2>${kinds(!isPC(d))}<p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${full && !isPC(d) ? fullTxt : lockTxt}</p>`
-    + (full && !isPC(d) ? `<button class="cta" style="background:#991B1B" data-hard="on" data-id="${d?.id}">Kunci penuh sehingga dibuka</button>` : lockAt + lockOpts('data-lock'));
+    + (full && !isPC(d) ? lockAt(true) + `<button class="cta" style="background:#991B1B" data-hard="on" data-id="${d?.id}" data-l="Kunci penuh sekarang">Kunci penuh sekarang</button>` : lockAt(false) + lockOpts('data-lock'));
   const selNames = selected().map((x) => esc(x.name)).join(', ');
   const anyPhone = selected().some((x) => !isPC(x));
   if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2>${kinds(anyPhone)}<p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${full && anyPhone ? fullTxt + ' PC tidak terlibat.' : lockTxt}</p>`
-    + (full && anyPhone ? '<button class="cta" style="background:#991B1B" data-hardall="on">Kunci penuh sehingga dibuka</button>' : lockAt + lockOpts('data-lockall'));
+    + (full && anyPhone ? lockAt(true) + '<button class="cta" style="background:#991B1B" data-hardall="on" data-l="Kunci penuh sekarang">Kunci penuh sekarang</button>' : lockAt(false) + lockOpts('data-lockall'));
   // iPhone: Kunci and Bonus open their own sheet, like the Android device sheet.
   const ip = S.iphones?.find((x) => x.id === S.ios);
   if (m === 'iosapps' && ip) { const apps = ip.apps || [];
@@ -1969,6 +1971,17 @@ document.addEventListener('submit', async (e) => {
 
 // Search filters the list in place: re-drawing the page on every key would move the cursor and scramble the typing.
 document.addEventListener('input', (e) => {
+  // Kunci sheet: once a start time is chosen, the buttons say when the lock starts.
+  if (e.target.id === 'lockat') {
+    const f = lockFromInput();
+    document.querySelectorAll('.sheet [data-l]').forEach((b) => {
+      const l = b.dataset.l;
+      b.textContent = !f ? l : l === 'Kunci penuh sekarang' ? 'Kunci penuh mulai ' + jam(f) : l + ' mulai ' + jam(f);
+    });
+    const step = $('#lockstep');
+    if (step) step.textContent = f ? `2. Kunci bermula ${jam(f)}. Tekan butang di bawah untuk hantar:` : step.textContent.replace(/^2\. Kunci bermula .*?\. /, '2. ');
+    return;
+  }
   if (e.target.id !== 'rq' || !S.rd) return;
   S.rd.q = e.target.value; const q = S.rd.q.trim().toLowerCase(); let n = 0;
   document.querySelectorAll('.rapp').forEach((b) => { const ok = !q || (b.dataset.name || '').includes(q); b.style.display = ok ? '' : 'none'; if (ok) n++; });
@@ -2204,7 +2217,10 @@ document.addEventListener('click', async (e) => {
   // "Kunci penuh": parent-only, separate from the ordinary Kunci. Two taps to turn on.
   if (d.hard && d.id) {
     if (d.hard === 'ask') { S.hardAsk = d.id; render(); setTimeout(() => { if (S.hardAsk === d.id) { S.hardAsk = null; render(); } }, 8000); return; }
+    const from = d.hard === 'on' ? lockFromInput() : 0, dv = S.devices.find((x) => x.id === d.id);
+    if (from && verNum(dv?.status?.appVersion) < verNum('1.0.117')) return toast(`Kunci penuh pada jam perlukan PerisaiKids v1.0.117. ${dv?.name || 'Peranti ini'} masih v${dv?.status?.appVersion || '?'}: kemas kini app dahulu, atau kosongkan jam untuk kunci penuh sekarang.`);
     S.hardAsk = null; S.modal = null; S.lockKind = null; render();
+    if (from) return sendCmd(d.id, 'hard', { on: true, from }, `🔒 Kunci penuh bermula ${jam(from)}`);
     return d.hard === 'on' ? sendCmd(d.id, 'hard', { on: true }, '🔒 Kunci penuh: skrin dipadam, semua app dan internet ditutup')
       : sendCmd(d.id, 'hard', { on: false }, '🔓 Kunci penuh dibuka');
   }
@@ -2270,7 +2286,21 @@ document.addEventListener('click', async (e) => {
     return sendCmdAll('ring', { stop }, stop ? '✓ Arahan henti bunyi dihantar' : '🔔 Peranti dipilih akan berbunyi dalam beberapa saat (sehingga 5 minit)'); }
   if (d.hardall) {
     if (d.hardall === 'ask') { S.hardAllAsk = true; render(); setTimeout(() => { if (S.hardAllAsk) { S.hardAllAsk = false; render(); } }, 8000); return; }
-    S.hardAllAsk = false; S.modal = null; render();
+    const from = d.hardall === 'on' ? lockFromInput() : 0;
+    S.hardAllAsk = false; S.modal = null; S.lockKind = null; render();
+    if (from) {
+      // A set start time only goes to phones that understand it (older apps would lock at once).
+      const phones = selected().filter((x) => !isPC(x)), ok = phones.filter((x) => verNum(x.status?.appVersion) >= verNum('1.0.117'));
+      const skip = phones.filter((x) => !ok.includes(x)).map((x) => x.name);
+      if (!ok.length) return toast('Kunci penuh pada jam perlukan PerisaiKids v1.0.117. Kemas kini app di telefon anak dahulu, atau kosongkan jam untuk kunci penuh sekarang.');
+      try {
+        const b = writeBatch(db), at = Date.now();
+        ok.forEach((x) => b.update(devRef(x.id), { 'cmd.hard': { on: true, from, n: nonce(), at } }));
+        await b.commit(); wake(ok.map((x) => x.id));
+        toast(`🔒 Kunci penuh bermula ${jam(from)} pada ${ok.length} peranti` + (skip.length ? `. Tidak dihantar ke ${skip.join(', ')} (perlukan v1.0.117).` : ''));
+      } catch (err) { toast(errMsg(err)); }
+      return;
+    }
     return d.hardall === 'on' ? sendCmdAll('hard', { on: true }, '🔒 Kunci penuh pada peranti dipilih: skrin dipadam, semua app dan internet ditutup')
       : sendCmdAll('hard', { on: false }, '🔓 Kunci penuh dibuka pada peranti dipilih');
   }
