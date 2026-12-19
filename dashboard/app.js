@@ -837,16 +837,27 @@ function iosSegs(p) {
   const seg = (k, icon, label, on) => `<button class="pk-seg ${{ lock: 'k', normal: 'b', bonus: 'f' }[k]}${on ? ' on' : ''}" data-iosmode="${k}" data-iosid="${p.id}">${ico(icon, on ? '#fff' : '#1E1B4B', 18)}${label}</button>`;
   return `<div class="pk-segs" role="group" aria-label="Mod ${esc(p.name || 'iPhone')}">${seg('lock', 'lock', 'Kunci', off)}${seg('normal', 'set', 'Peraturan', !off && !bonus)}${seg('bonus', 'time', 'Bonus', bonus)}</div>`;
 }
+// Home card for an iPhone, built from the same pieces as an Android or PC card:
+// coloured state header, a white box (blocked apps instead of screen time) and the device box with its buttons.
 function iosCard(p) {
-  const [chip, cc, , , next] = iosState(p);
-  return `<div class="fl-card" style="padding:14px 16px;gap:12px">
-    <button data-ios="${p.id}" style="display:flex;align-items:center;gap:12px;border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%">
-      <span class="fl-ic" style="background:#EDE7FF">${IPH}</span>
-      <span class="grow" style="min-width:0"><b style="display:block;font-size:16px;color:#1E1B4B">${esc(p.name || 'iPhone')}</b><span style="font-size:12.5px;color:#64748B">iPhone · Smart DNS</span></span>
-      <span style="font-size:11px;font-weight:800;letter-spacing:.5px;padding:4px 8px;border-radius:8px;background:#F1EEF9;color:${cc}">${chip}</span>
-      ${ico('chev', '#94A3B8', 18)}</button>
-    <span style="font-size:13px;color:#475569;line-height:1.45">${next}</span>
-    ${iosSegs(p)}</div>`;
+  const off = iosOff(p), bonus = !off && iosBonus(p), apps = p.apps || [], now = Date.now();
+  const left = (u) => fmt(Math.max(1, Math.ceil((u - now) / 60000)));
+  const [k, icon, label, word] = off ? ['closed', '🔒', 'Dikunci' + (p.offUntil ? ' · hingga ' + jam(p.offUntil) : ''), 'TERTUTUP']
+    : bonus ? ['free', '⌛', 'Bonus · baki ' + left(p.bonusUntil), 'BOLEH GUNA']
+    : ['open', '✅', 'Ikut peraturan', 'BOLEH GUNA'];
+  const next = off ? (p.offUntil ? 'Dibuka semula pada ' + jam(p.offUntil) : 'Dikunci sehingga dibuka oleh ibu bapa')
+    : bonus ? 'Hingga ' + jam(p.bonusUntil) + ', kemudian ikut peraturan'
+    : 'Internet dibenarkan kecuali app yang disekat';
+  const color = off ? '#1E1B4B' : bonus ? '#B45309' : '#4338CA';
+  const btn = (mode, ic, txt, on) => `<button class="fl-btn${on ? ' on' : ''}" data-iosmode="${mode}" data-iosid="${p.id}">${ico(ic, on ? '#fff' : '#3730A3', 18)}${txt}</button>`;
+  return `<div class="fl-card s-${k}"><div class="fl-st s-${k}"><span>${icon}</span><b>${esc(label)}</b><em>${word}</em></div>
+    <button class="fl-use" data-ios="${p.id}"><div class="grow"><b>${apps.length}</b><span>App disekat</span></div>
+      <div class="fl-apps">${apps.slice(0, 3).map((a) => `<i title="${esc(iosName(a))}">${esc(iosName(a)[0])}</i>`).join('')}</div></button>
+    <div class="fl-dev"><button data-ios="${p.id}" class="fl-devrow">${ico('phone', '#334155', 30)}
+      <div class="grow"><b>${esc(p.name || 'iPhone')} <small class="pcchip">iPhone</small></b><span style="color:${color}">${next}</span><small>Smart DNS · penapis web aktif</small></div>
+      ${ico('chev', '#94A3B8', 20)}</button>
+      <div class="fl-btns">${off ? btn('normal', 'unlock', 'Buka kunci', true) : btn('lock', 'lock', 'Kunci', false)}
+        ${bonus ? btn('normal', 'check', 'Tamatkan bonus', true) : btn('bonus', 'time', 'Bonus', false)}</div></div></div>`;
 }
 // One iPhone's own page, laid out like an Android or PC device page.
 function iosPage() {
@@ -1095,7 +1106,7 @@ function pickSub(d) {
   return cardState(d)[2];
 }
 function home() {
-  const all = S.devices;
+  const all = S.devices, iph = S.iphones || [];
   if (S.pick === undefined) { try { S.pick = localStorage.getItem('pk_pick') || 'all'; } catch { S.pick = 'all'; } }
   const cur = S.pick !== 'all' ? all.find((d) => d.id === S.pick) : null;
   const ds = cur ? [cur] : all;
@@ -1111,12 +1122,14 @@ function home() {
     <div class="pk-top">
       ${all.length ? `<button class="pk-pick" data-pickopen aria-expanded="${S.pickOpen ? 'true' : 'false'}" aria-label="Pilih anak">
         <span class="av">${esc(((cur ? cur.name : 'Semua') || '?')[0].toUpperCase())}</span>
-        <span class="grow"><b>${cur ? esc(cur.name) + bat(cur) : 'Semua anak'}</b><small>${cur ? esc(pickSub(cur)) : all.length + ' peranti · tekan untuk pilih anak'}</small></span>
+        <span class="grow"><b>${cur ? esc(cur.name) + bat(cur) : 'Semua anak'}</b><small>${cur ? esc(pickSub(cur)) : (all.length + iph.length) + ' peranti · tekan untuk pilih anak'}</small></span>
         ${ico('down', '#FFFFFF', 20)}</button>` : '<div class="grow"><h1>Keluarga anda</h1></div>'}
       <button class="iconbtn" aria-label="Aktiviti" data-tab="act">${ico('bell', '#4C3A99', 20)}</button></div>
     ${S.pickOpen && all.length ? `<div class="pk-list" role="listbox" aria-label="Pilih anak">
-      ${opt('all', String(all.length), 'Semua anak', all.length + ' peranti', !cur)}
-      ${all.map((d) => opt(d.id, esc((d.name || '?')[0].toUpperCase()), esc(d.name) + bat(d), esc(pickSub(d)), cur === d)).join('')}</div>` : ''}
+      ${opt('all', String(all.length + iph.length), 'Semua anak', (all.length + iph.length) + ' peranti', !cur)}
+      ${iph.length ? '<span class="pk-grp">ANDROID &amp; PC</span>' : ''}
+      ${all.map((d) => opt(d.id, esc((d.name || '?')[0].toUpperCase()), esc(d.name) + bat(d), esc(pickSub(d)), cur === d)).join('')}
+      ${iph.length ? `<span class="pk-grp">IPHONE</span>${iph.map((p) => `<button class="pk-opt" data-ios="${p.id}"><span class="av">${esc((p.name || '?')[0].toUpperCase())}</span><span class="grow"><b>${esc(p.name || 'iPhone')}</b><small>${esc(iosOff(p) ? 'Dikunci' : iosBonus(p) ? 'Bonus hingga ' + jam(p.bonusUntil) : 'Ikut peraturan')}</small></span>${ico('chev', '#8B84A8', 18)}</button>`).join('')}` : ''}</div>` : ''}
     ${ds.length ? `<div class="stats"><div><b>${ok}</b><span>Dilindungi</span></div><div><b>${warn}</b><span>Perlu perhatian</span></div><div><b>${fmt(cur ? total : Math.round(total / Math.max(1, ds.filter((x) => x.status).length)))}</b><span>${cur ? 'Masa skrin hari ini' : 'Purata masa skrin setiap peranti'}</span></div></div>` : ''}
   </div>
     <div class="body pk-body">
@@ -1893,7 +1906,7 @@ document.addEventListener('click', async (e) => {
   const d = b.dataset;
   if ('close' in d) { S.modal = null; S.iosNew = null; return render(); }
   if (d.modal === 'iphone') S.iosNew = null;
-  if (d.ios) { S.ios = d.ios; S.iosDelAsk = false; S.modal = null; S.tab = 'ios'; window.scrollTo(0, 0); return render(); }
+  if (d.ios) { S.ios = d.ios; S.iosDelAsk = false; S.modal = null; S.pickOpen = false; S.tab = 'ios'; window.scrollTo(0, 0); return render(); }
   if (d.iosqr) { S.iosShowQr = d.iosqr === '1'; return render(); }
   if (d.iosapp && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
     const on = !(p.apps || []).includes(d.iosapp), apps = on ? [...(p.apps || []), d.iosapp] : (p.apps || []).filter((k) => k !== d.iosapp);
