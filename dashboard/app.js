@@ -1319,7 +1319,7 @@ function limitsView() {
       <button class="li" data-modal="week"><span class="t"><b>Jadual mingguan</b><span>${weekText(c)}</span></span>${ico('chev', '#94A3B8', 18)}</button>` : ''}
     </div>
     <button class="li" style="border-radius:18px;background:#fff" data-rulesalw="${d.id}"><span class="fl-ic">${ico('apps', '#4338CA', 20)}</span><span class="t"><b>App tanpa had</b><span>${(c.alw || []).length} app Dibenarkan (contoh: Quran, app sekolah) tidak dikira</span></span>${ico('chev', '#94A3B8', 18)}</button>
-    <p class="sub" style="margin:0 6px;line-height:1.55">Bila had sehari habis, semua app ditutup sehingga esok. Panggilan, SMS dan app Dibenarkan masih boleh digunakan. App Disekat sentiasa tertutup.</p>
+    <p class="sub" style="margin:0 6px;line-height:1.55">Bila had sehari tamat, semua app ditutup sehingga esok. Panggilan, SMS dan app Dibenarkan masih boleh digunakan. App Disekat sentiasa tertutup.</p>
   </div>`;
 }
 // Scroll wheel of minutes to add or take away today: −2 jam … −5 min, +5 min … +3 jam.
@@ -1548,7 +1548,7 @@ function modalView() {
       <button class="cta stick" data-wadone>Simpan &amp; hantar ke ${sel.length} peranti</button>
       <span class="sub" style="text-align:center">App Disekat dan Dibenarkan setiap peranti tidak berubah.</span>`; }
   if (m === 'extraall') { const n = selected().length; inner = `<h2>Bonus · ${n} peranti</h2>
-    <p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Bonus <b>terus membuka</b> setiap peranti yang dipilih untuk tempoh itu, walaupun sedang dikunci, dalam waktu jadual atau masa dah habis. Hari ini sahaja; selepas itu peraturan biasa berjalan semula.</p>
+    <p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Bonus <b>terus membuka</b> setiap peranti yang dipilih untuk tempoh itu, walaupun sedang dikunci, dalam waktu jadual atau had harian telah tamat. Hari ini sahaja; selepas itu peraturan biasa berjalan semula.</p>
     <div class="wheelbox">${wheel()}<button class="cta" data-wapply>Guna pada ${n} peranti</button></div><span class="sub">App Disekat kekal tertutup. Pilih nilai tolak (−) untuk kurangkan masa hari ini.</span>`; }
   if (m === 'all') { const sel = selected(), ds = S.devices, off = sel.length ? '' : ' disabled';
     const mode = (attr, icon, color, bg, title, sub) => `<button class="am-mode" ${attr}${off}><span class="am-mi" style="background:${bg}">${ico(icon, color, 22)}</span><b>${title}</b><small>${sub}</small></button>`;
@@ -1598,10 +1598,10 @@ function modalView() {
   if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${lockTxt}</p>${opts('data-lock')}`;
   const selNames = selected().map((x) => esc(x.name)).join(', ');
   if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${lockTxt}</p>${opts('data-lockall')}`;
-  if (m === 'bonus1') inner = `<h2>Bonus · ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Peranti terus dibuka selama masa bonus, walaupun sedang dikunci, dalam waktu jadual atau masa dah habis. App Disekat kekal tertutup. Selepas bonus habis, peraturan biasa berjalan semula.</p>
+  if (m === 'bonus1') inner = `<h2>Bonus · ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Peranti terus dibuka selama masa bonus, walaupun sedang dikunci, dalam waktu jadual atau had harian telah tamat. App Disekat kekal tertutup. Selepas bonus tamat, peraturan biasa berjalan semula.</p>
     <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[[15, '+15 minit'], [30, '+30 minit'], [60, '+1 jam'], [120, '+2 jam']].map(([v, l]) => `<button data-bonus1="${v}">${l}</button>`).join('')}</div>`;
   // Bonus for the selected devices: always opens them for that long (Kunci, jadual or time up), then the rules come back.
-  if (m === 'bonusall') inner = `<h2>Bonus · ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. Peranti terus dibuka selama masa bonus, walaupun sedang dikunci, dalam waktu jadual atau masa dah habis. App Disekat kekal tertutup. Selepas bonus habis, peraturan biasa berjalan semula.</p>
+  if (m === 'bonusall') inner = `<h2>Bonus · ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. Peranti terus dibuka selama masa bonus, walaupun sedang dikunci, dalam waktu jadual atau had harian telah tamat. App Disekat kekal tertutup. Selepas bonus tamat, peraturan biasa berjalan semula.</p>
     <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[[15, '+15 minit'], [30, '+30 minit'], [60, '+1 jam'], [120, '+2 jam']].map(([v, l]) => `<button data-extraall="${v}">${l}</button>`).join('')}</div>`;
   if (m === 'pauseall') inner = `<h2>Mod Bebas · ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. Penapis web keluarga kekal ON.</p>${pick}<b style="font-size:14px">Sekatan ON semula secara automatik selepas:</b>${opts('data-pauseall')}`;
   if (m === 'weboff') inner = `<h2>Matikan penapis web keluarga</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Hanya pada <b>${esc(d?.name)}</b>. Pilih tempoh (penapis ON semula sendiri), atau biarkan OFF sehingga anda tekan <b>Web ON</b>. Masukkan kata laluan utama untuk sahkan.</p>
