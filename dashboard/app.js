@@ -1047,7 +1047,7 @@ function home() {
     ${S.pickOpen && all.length ? `<div class="pk-list" role="listbox" aria-label="Pilih anak">
       ${opt('all', String(all.length), 'Semua anak', all.length + ' peranti', !cur)}
       ${all.map((d) => opt(d.id, esc((d.name || '?')[0].toUpperCase()), esc(d.name) + bat(d), esc(pickSub(d)), cur === d)).join('')}</div>` : ''}
-    ${ds.length ? `<div class="stats"><div><b>${ok}</b><span>Dilindungi</span></div><div><b>${warn}</b><span>Perlu perhatian</span></div><div><b>${fmt(total)}</b><span>Masa skrin hari ini</span></div></div>` : ''}
+    ${ds.length ? `<div class="stats"><div><b>${ok}</b><span>Dilindungi</span></div><div><b>${warn}</b><span>Perlu perhatian</span></div><div><b>${fmt(cur ? total : Math.round(total / Math.max(1, ds.filter((x) => x.status).length)))}</b><span>${cur ? 'Masa skrin hari ini' : 'Purata masa skrin setiap peranti'}</span></div></div>` : ''}
   </div>
     <div class="body pk-body">
     ${trialBanner()}
