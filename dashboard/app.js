@@ -852,17 +852,14 @@ function iosProfileBox(t) {
 // iPhone modes, same as other devices: Kunci (internet off except WhatsApp and Apple), Ikut peraturan, Bonus (blocked apps open for a while).
 const iosBonus = (p) => (p.bonusUntil || 0) > Date.now();
 function iosModeCard(p, off) {
-  const bonus = !off && iosBonus(p), pick = S.iosMode;
+  const bonus = !off && iosBonus(p);
   const seg = (k, icon, label, on) => `<button class="pk-seg ${{ lock: 'k', normal: 'b', bonus: 'f' }[k]}${on ? ' on' : ''}" data-iosmode="${k}">${ico(icon, on ? '#fff' : '#1E1B4B', 18)}${label}</button>`;
   const status = off ? `<div class="info" style="background:#FEE2E2;color:#991B1B;border:0">🔒 Dikunci${p.offUntil ? ' hingga ' + jam(p.offUntil) : ' sehingga dibuka'}. Internet ditutup kecuali WhatsApp, panggilan dan perkhidmatan Apple.</div>`
     : bonus ? `<div class="info" style="background:#FEF3C7;color:#78350F;border:0">⏳ Bonus hingga ${jam(p.bonusUntil)}. App yang disekat dibuka; laman tidak sesuai untuk kanak-kanak tetap disekat.</div>`
     : '<div class="info" style="background:#DCFCE7;color:#14532D;border:0">✓ Ikut peraturan: app yang disekat dan penapis web berjalan seperti biasa.</div>';
-  const times = (attr) => `<div class="kids" style="flex-wrap:wrap">${[[30, '30 minit'], [60, '1 jam'], [120, '2 jam']].map(([m, l]) => `<button ${attr}="${m}">${l}</button>`).join('')}${attr === 'data-iosnet' ? '<button data-iosnet="0">Sehingga dibuka</button>' : ''}</div>`;
   return `<div class="card" style="gap:10px;margin:0"><b style="font-size:15px">Mod peranti</b>
     <div class="pk-segs" role="group" aria-label="Mod iPhone">${seg('lock', 'lock', 'Kunci', off)}${seg('normal', 'set', 'Ikut peraturan', !off && !bonus)}${seg('bonus', 'time', 'Bonus', bonus)}</div>
     ${status}
-    ${pick === 'lock' ? `<span style="font-size:13px;color:#475569">Kunci selama (tekan untuk hantar):</span>${times('data-iosnet')}` : ''}
-    ${pick === 'bonus' ? `<span style="font-size:13px;color:#475569">Bonus selama (tekan untuk hantar):</span>${times('data-iosbonus')}` : ''}
   </div>`;
 }
 function iosView() {
@@ -1351,10 +1348,14 @@ function limitsView() {
 // Scroll wheel of minutes to add or take away today: −2 jam … −5 min, +5 min … +3 jam.
 const WHEEL = [...Array.from({ length: 24 }, (_, i) => -(120 - i * 5)), ...Array.from({ length: 36 }, (_, i) => (i + 1) * 5)];
 const wLabel = (v) => (v > 0 ? '+ ' : '− ') + (Math.abs(v) >= 60 ? fmt(Math.abs(v)) : Math.abs(v) + ' minit');
-function wheel() {
-  if (S.wv == null) S.wv = 15;
-  return `<div class="wheel" id="wheel" tabindex="0" aria-label="Pilih masa">${WHEEL.map((v) => `<div class="wi${v === S.wv ? ' on' : ''}${v < 0 ? ' neg' : ''}" data-wv="${v}">${wLabel(v)}</div>`).join('')}</div>`;
+function wheel(list = WHEEL, lab = wLabel) {
+  if (S.wv == null || !list.includes(S.wv)) S.wv = list.includes(15) ? 15 : list[0];
+  return `<div class="wheel" id="wheel" tabindex="0" aria-label="Pilih masa">${list.map((v) => `<div class="wi${v === S.wv ? ' on' : ''}${v < 0 ? ' neg' : ''}" data-wv="${v}">${lab(v)}</div>`).join('')}</div>`;
 }
+// iPhone wheels: Bonus +5 min … +4 jam, Kunci 15 min … 8 jam.
+const IOS_BONUS = Array.from({ length: 48 }, (_, i) => (i + 1) * 5);
+const IOS_LOCK = Array.from({ length: 32 }, (_, i) => (i + 1) * 15);
+const lockLabel = (v) => (v >= 60 ? fmt(v) : v + ' minit');
 // Text under the wheel for one phone: what today's limit becomes.
 function wheelNote() {
   const d = S.devices.find((x) => x.id === S.kid), st = d?.status || {};
@@ -1367,13 +1368,16 @@ function wheelNote() {
 function setupWheel() {
   const w = document.getElementById('wheel'); if (!w) return;
   const items = [...w.children], h = items[0].offsetHeight;
-  w.scrollTop = Math.max(0, WHEEL.indexOf(S.wv)) * h;
+  const vals = items.map((el) => +el.dataset.wv);
+  // A button with data-wset="data-x" always carries the wheel's value in data-x.
+  const sync = () => document.querySelectorAll('[data-wset]').forEach((b) => b.setAttribute(b.dataset.wset, S.wv));
+  w.scrollTop = Math.max(0, vals.indexOf(S.wv)) * h; sync();
   let t;
   w.addEventListener('scroll', () => {
     clearTimeout(t);
     t = setTimeout(() => {
-      const i = Math.max(0, Math.min(WHEEL.length - 1, Math.round(w.scrollTop / h)));
-      S.wv = WHEEL[i];
+      const i = Math.max(0, Math.min(vals.length - 1, Math.round(w.scrollTop / h)));
+      S.wv = vals[i]; sync();
       items.forEach((el, k) => el.classList.toggle('on', k === i));
       const n = document.getElementById('wnote'); if (n) n.innerHTML = wheelNote();
     }, 80);
@@ -1633,6 +1637,13 @@ function modalView() {
   if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${lockTxt}</p>${lockAt}${lockOpts('data-lock')}`;
   const selNames = selected().map((x) => esc(x.name)).join(', ');
   if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${lockTxt}</p>${lockAt}${lockOpts('data-lockall')}`;
+  // iPhone: Kunci and Bonus open their own sheet, like the Android device sheet.
+  const ip = S.iphones?.find((x) => x.id === S.ios);
+  if (m === 'ioslock') inner = `<h2>Kunci ${esc(ip?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Internet iPhone ditutup. WhatsApp, panggilan dan perkhidmatan Apple masih boleh digunakan. Kunci dibuka secara automatik selepas tempoh yang dipilih, atau apabila anda tekan Ikut peraturan.</p>
+    <div class="wheelbox">${wheel(IOS_LOCK, lockLabel)}<button class="cta" style="background:#1E1B4B" data-wset="data-iosnet" data-iosnet="${S.wv}">Kunci sekarang</button></div>
+    <button class="cta" style="background:#fff;color:#1E1B4B;border:1.5px solid #C7D2FE" data-iosnet="0">Kunci sehingga dibuka</button>`;
+  if (m === 'iosbonus') inner = `<h2>Bonus · ${esc(ip?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Anak dibenarkan menggunakan internet sepenuhnya buat sementara: kunci dibuka dan app dalam senarai Sekat app (contohnya TikTok atau YouTube) boleh digunakan. Laman tidak sesuai untuk kanak-kanak tetap disekat. Selepas bonus tamat, peraturan biasa berjalan semula.</p>
+    <div class="wheelbox">${wheel(IOS_BONUS)}<button class="cta" style="background:#D97706" data-wset="data-iosbonus" data-iosbonus="${S.wv}">Beri bonus</button></div>`;
   if (m === 'bonus1') inner = `<h2>Bonus · ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Peranti terus dibuka selama masa bonus, walaupun sedang dikunci, dalam waktu jadual atau had harian telah tamat. App Disekat kekal tertutup. Selepas bonus tamat, peraturan biasa berjalan semula.</p>
     <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[[15, '+15 minit'], [30, '+30 minit'], [60, '+1 jam'], [120, '+2 jam']].map(([v, l]) => `<button data-bonus1="${v}">${l}</button>`).join('')}</div>`;
   // Bonus for the selected devices: always opens them for that long (Kunci, jadual or time up), then the rules come back.
@@ -1835,13 +1846,13 @@ document.addEventListener('click', async (e) => {
     const on = !(p.apps || []).includes(d.iosapp), apps = on ? [...(p.apps || []), d.iosapp] : (p.apps || []).filter((k) => k !== d.iosapp);
     p.apps = apps; render(); return iosSave({ apps }, `✓ ${iosName(d.iosapp)} ${on ? 'disekat' : 'dibenarkan'} di ${p.name}`); }
   if (d.iosmode && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
-    if (d.iosmode !== 'normal') { S.iosMode = S.iosMode === d.iosmode ? null : d.iosmode; return render(); }
+    if (d.iosmode !== 'normal') { const lk = d.iosmode === 'lock'; S.modal = lk ? 'ioslock' : 'iosbonus'; S.wv = lk ? 60 : 30; return render(); }
     S.iosMode = null; p.off = false; p.offUntil = 0; p.bonusUntil = 0; render();
     return iosSave({ off: false, offUntil: 0, bonusUntil: 0 }, `✓ ${p.name} kini ikut peraturan`); }
   if (d.iosbonus && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
-    const m = +d.iosbonus, until = Date.now() + m * 60000; S.iosMode = null; p.off = false; p.offUntil = 0; p.bonusUntil = until; render();
+    const m = +d.iosbonus, until = Date.now() + m * 60000; S.iosMode = null; S.modal = 'ios'; p.off = false; p.offUntil = 0; p.bonusUntil = until; render();
     return iosSave({ off: false, offUntil: 0, bonusUntil: until }, `✓ Bonus ${m >= 60 ? m / 60 + ' jam' : m + ' minit'} untuk ${p.name}: app yang disekat dibuka hingga ${jam(until)}`); }
-  if (d.iosnet && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return; S.iosMode = null; p.bonusUntil = 0;
+  if (d.iosnet && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return; S.iosMode = null; S.modal = 'ios'; p.bonusUntil = 0;
     if (d.iosnet === 'on') { p.off = false; p.offUntil = 0; render(); return iosSave({ off: false, offUntil: 0 }, `✓ Internet ${p.name} dihidupkan`); }
     const m = +d.iosnet, until = m ? Date.now() + m * 60000 : 0; p.off = true; p.offUntil = until; render();
     return iosSave({ off: true, offUntil: until, bonusUntil: 0 }, `✓ ${p.name} dikunci${m ? ' hingga ' + jam(until) : ' sehingga dibuka'}`); }
