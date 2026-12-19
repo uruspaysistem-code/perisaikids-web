@@ -821,7 +821,8 @@ const iosUrl = (t) => `${DNS_HOST}/p/${t}`;
 function newToken() { const a = crypto.getRandomValues(new Uint8Array(20)); return [...a].map((n) => 'abcdefghijklmnopqrstuvwxyz0123456789'[n % 36]).join(''); }
 function iosCard(p) {
   const off = iosOff(p), apps = p.apps || [];
-  const line = off ? `<span class="pill bad">🚫 Internet OFF${p.offUntil ? ' hingga ' + jam(p.offUntil) : ''}</span>`
+  const line = off ? `<span class="pill bad">🔒 Dikunci${p.offUntil ? ' hingga ' + jam(p.offUntil) : ''}</span>`
+    : iosBonus(p) ? `<span class="pill" style="background:#FEF3C7;color:#78350F">⏳ Bonus hingga ${jam(p.bonusUntil)}</span>`
     : apps.length ? `<span class="pill" style="background:#FEF3C7;color:#78350F">Disekat: ${esc(apps.map(iosName).join(', '))}</span>`
     : '<span class="pill" style="background:#DCFCE7;color:#166534">● Penapis web aktif</span>';
   return `<div class="fl-card" style="padding:14px 16px;gap:10px"><div style="display:flex;align-items:center;gap:12px">
@@ -848,16 +849,28 @@ function iosProfileBox(t) {
       <li>Supaya anak tak buang profil: <b>Screen Time › Content &amp; Privacy Restrictions</b>, set <b>Passcode Changes</b> dan <b>Account Changes</b> kepada <b>Don't Allow</b>, dengan kod Screen Time yang anak tak tahu.</li>
     </ol>`;
 }
+// iPhone modes, same as other devices: Kunci (internet off except WhatsApp and Apple), Ikut peraturan, Bonus (blocked apps open for a while).
+const iosBonus = (p) => (p.bonusUntil || 0) > Date.now();
+function iosModeCard(p, off) {
+  const bonus = !off && iosBonus(p), pick = S.iosMode;
+  const seg = (k, icon, label, on) => `<button class="pk-seg ${{ lock: 'k', normal: 'b', bonus: 'f' }[k]}${on ? ' on' : ''}" data-iosmode="${k}">${ico(icon, on ? '#fff' : '#1E1B4B', 18)}${label}</button>`;
+  const status = off ? `<div class="info" style="background:#FEE2E2;color:#991B1B;border:0">🔒 Dikunci${p.offUntil ? ' hingga ' + jam(p.offUntil) : ' sehingga dibuka'}. Internet ditutup kecuali WhatsApp, panggilan dan perkhidmatan Apple.</div>`
+    : bonus ? `<div class="info" style="background:#FEF3C7;color:#78350F;border:0">⏳ Bonus hingga ${jam(p.bonusUntil)}. App yang disekat dibuka; laman tidak sesuai untuk kanak-kanak tetap disekat.</div>`
+    : '<div class="info" style="background:#DCFCE7;color:#14532D;border:0">✓ Ikut peraturan: app yang disekat dan penapis web berjalan seperti biasa.</div>';
+  const times = (attr) => `<div class="kids" style="flex-wrap:wrap">${[[30, '30 minit'], [60, '1 jam'], [120, '2 jam']].map(([m, l]) => `<button ${attr}="${m}">${l}</button>`).join('')}${attr === 'data-iosnet' ? '<button data-iosnet="0">Sehingga dibuka</button>' : ''}</div>`;
+  return `<div class="card" style="gap:10px;margin:0"><b style="font-size:15px">Mod peranti</b>
+    <div class="pk-segs" role="group" aria-label="Mod iPhone">${seg('lock', 'lock', 'Kunci', off)}${seg('normal', 'set', 'Ikut peraturan', !off && !bonus)}${seg('bonus', 'time', 'Bonus', bonus)}</div>
+    ${status}
+    ${pick === 'lock' ? `<span style="font-size:13px;color:#475569">Kunci selama (tekan untuk hantar):</span>${times('data-iosnet')}` : ''}
+    ${pick === 'bonus' ? `<span style="font-size:13px;color:#475569">Bonus selama (tekan untuk hantar):</span>${times('data-iosbonus')}` : ''}
+  </div>`;
+}
 function iosView() {
   const p = (S.iphones || []).find((x) => x.id === S.ios); if (!p) return '<h2>iPhone tidak dijumpai</h2>';
   const apps = p.apps || [], off = iosOff(p);
   if (S.iosShowQr) return `<h2>Profil · ${esc(p.name)}</h2>${iosProfileBox(p.id)}<button class="link" data-iosqr="0">‹ Kembali</button>`;
   return `<h2>${esc(p.name)}</h2>
-    <div class="card" style="gap:10px;margin:0"><b style="font-size:15px">Internet</b>
-      ${off ? `<div class="info" style="background:#FEE2E2;color:#991B1B;border:0">🚫 Internet OFF${p.offUntil ? ' hingga ' + jam(p.offUntil) : ' sehingga dihidupkan'}. WhatsApp dan panggilan tetap boleh.</div><button class="cta" data-iosnet="on">Hidupkan internet</button>`
-      : `<span style="font-size:13px;color:#475569">Matikan internet (kecuali WhatsApp dan perkhidmatan Apple):</span>
-        <div class="kids" style="flex-wrap:wrap">${[[30, '30 minit'], [60, '1 jam'], [120, '2 jam'], [0, 'Sehingga dihidupkan']].map(([m, l]) => `<button data-iosnet="${m}">${l}</button>`).join('')}</div>`}
-    </div>
+    ${iosModeCard(p, off)}
     <div class="card" style="gap:8px;margin:0"><b style="font-size:15px">Sekat app</b><span style="font-size:13px;color:#475569">Tekan untuk sekat atau benarkan. Berkuat kuasa dalam 1 hingga 3 minit.</span>
       <div class="kids" style="flex-wrap:wrap">${IOS_APPS.map(([k, l]) => { const on = apps.includes(k); return `<button aria-pressed="${on}" data-iosapp="${k}" style="${on ? 'background:#FEE2E2;color:#991B1B;border-color:#FCA5A5' : ''}">${on ? '🚫 ' : ''}${l}</button>`; }).join('')}</div>
     </div>
@@ -1816,15 +1829,22 @@ document.addEventListener('click', async (e) => {
   const d = b.dataset;
   if ('close' in d) { S.modal = null; S.iosNew = null; return render(); }
   if (d.modal === 'iphone') S.iosNew = null;
-  if (d.ios) { S.ios = d.ios; S.iosShowQr = false; S.iosDelAsk = false; S.modal = 'ios'; return render(); }
+  if (d.ios) { S.ios = d.ios; S.iosShowQr = false; S.iosDelAsk = false; S.iosMode = null; S.modal = 'ios'; return render(); }
   if (d.iosqr) { S.iosShowQr = d.iosqr === '1'; return render(); }
   if (d.iosapp && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
     const on = !(p.apps || []).includes(d.iosapp), apps = on ? [...(p.apps || []), d.iosapp] : (p.apps || []).filter((k) => k !== d.iosapp);
     p.apps = apps; render(); return iosSave({ apps }, `✓ ${iosName(d.iosapp)} ${on ? 'disekat' : 'dibenarkan'} di ${p.name}`); }
-  if (d.iosnet && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
+  if (d.iosmode && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
+    if (d.iosmode !== 'normal') { S.iosMode = S.iosMode === d.iosmode ? null : d.iosmode; return render(); }
+    S.iosMode = null; p.off = false; p.offUntil = 0; p.bonusUntil = 0; render();
+    return iosSave({ off: false, offUntil: 0, bonusUntil: 0 }, `✓ ${p.name} kini ikut peraturan`); }
+  if (d.iosbonus && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
+    const m = +d.iosbonus, until = Date.now() + m * 60000; S.iosMode = null; p.off = false; p.offUntil = 0; p.bonusUntil = until; render();
+    return iosSave({ off: false, offUntil: 0, bonusUntil: until }, `✓ Bonus ${m >= 60 ? m / 60 + ' jam' : m + ' minit'} untuk ${p.name}: app yang disekat dibuka hingga ${jam(until)}`); }
+  if (d.iosnet && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return; S.iosMode = null; p.bonusUntil = 0;
     if (d.iosnet === 'on') { p.off = false; p.offUntil = 0; render(); return iosSave({ off: false, offUntil: 0 }, `✓ Internet ${p.name} dihidupkan`); }
     const m = +d.iosnet, until = m ? Date.now() + m * 60000 : 0; p.off = true; p.offUntil = until; render();
-    return iosSave({ off: true, offUntil: until }, `✓ Internet ${p.name} dimatikan${m ? ' hingga ' + jam(until) : ''}`); }
+    return iosSave({ off: true, offUntil: until, bonusUntil: 0 }, `✓ ${p.name} dikunci${m ? ' hingga ' + jam(until) : ' sehingga dibuka'}`); }
   if (d.iosdel && S.ios) { if (d.iosdel === 'ask') { S.iosDelAsk = true; return render(); }
     const t = S.ios; S.modal = null; S.ios = null; render();
     try { await deleteDoc(doc(db, 'idns', t)); toast('✓ iPhone dibuang. Buang juga profil di iPhone itu (Settings › General › VPN & Device Management).'); } catch (e) { toast(errMsg(e)); }

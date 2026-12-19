@@ -97,7 +97,9 @@ async function doh(req, url, token, ctx) {
   const now = Date.now();
   const allow = Array.isArray(p.allow) ? p.allow : [];
   const off = p.off && (!p.offUntil || p.offUntil > now);
-  if (!p.gone && !under(host, allow)) {
+  // Bonus from the dashboard: apps the parent blocked open until then (sites unsuitable for children stay filtered).
+  const bonus = p.bonusUntil > now;
+  if (!p.gone && !bonus && !under(host, allow)) {
     for (const a of (Array.isArray(p.apps) ? p.apps : [])) if (APPS[a] && under(host, APPS[a])) return answer(blocked(q, qi));
     for (const d of (Array.isArray(p.sites) ? p.sites : [])) if (under(host, [d])) return answer(blocked(q, qi));
     if (off && !under(host, ALWAYS)) return answer(blocked(q, qi));
