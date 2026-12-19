@@ -132,7 +132,10 @@ function devState(d) {
   const ack = st.ack || null;
   const pending = (c, k) => !!(c && c.at && Date.now() - c.at < 24 * 3600000 && (ack ? ack[k] !== c.n : c.at - 120000 > seen));
   const lockWait = pending(lc, 'lock');
-  if (lockWait) locked = lc.min !== 0 && (lc.min < 0 || lc.at + lc.min * 60000 > Date.now());
+  if (lockWait) locked = lc.min !== 0 && !(lc.from > Date.now()) && (lc.min < 0 || (lc.from || lc.at) + lc.min * 60000 > Date.now());
+  // Lock set for a later time: locked only once that time has come; until then the cards say when it starts.
+  const lockFrom = lc && lc.min !== 0 && lc.from && Date.now() - lc.at < 48 * 3600000 ? lc.from : 0;
+  if (lockFrom && Date.now() >= lockFrom && (lc.min < 0 || lockFrom + lc.min * 60000 > Date.now())) locked = true;
   // App restrictions OFF: ends by itself at pausedUntil (PIN = 30 min), or what the parent just asked for.
   let paused = !!st.paused && (!st.pausedUntil || st.pausedUntil > Date.now());
   let pausedUntil = st.pausedUntil;
@@ -141,7 +144,7 @@ function devState(d) {
     paused = pc.min !== 0 && (pc.min < 0 || pc.at + pc.min * 60000 > Date.now());
     pausedUntil = pc.min > 0 ? pc.at + pc.min * 60000 : 4e12;
   }
-  const st2 = { ...st, paused, pausedUntil };
+  const st2 = { ...st, paused, pausedUntil, lockFrom: lockFrom > Date.now() ? lockFrom : (st.lockFrom > Date.now() ? st.lockFrom : 0) };
   // Time just added or taken away, not yet reported back by the phone: show the new limit straight away.
   const xe = d.cmd?.extra, full = st.lastSeen?.toMillis ? st.lastSeen.toMillis() : 0;
   if (xe && xe.min && xe.at > full && Date.now() - xe.at < 20 * 60000 && st2.limitMin > 0 && (!xe.day || xe.day === new Date().toISOString().slice(0, 10))) {
@@ -465,6 +468,7 @@ function nextText(d) {
   const { st, locked } = devState(d);
   const lim = st.limitMin || 0, used = usedOf(st), now = Date.now();
   if (locked) return st.lockedUntil && st.lockedUntil < 4e12 ? 'Dibuka semula pada ' + jam(st.lockedUntil) : 'Dikunci sehingga dibuka oleh ibu bapa';
+  if (st.lockFrom) return 'Akan dikunci pada ' + jam(st.lockFrom);
   if (st.paused) {
     if (!st.pausedUntil || st.pausedUntil >= 4e12) return 'Sehingga ibu bapa tekan Ikut peraturan';
     const end = st.pausedUntil;
@@ -745,6 +749,15 @@ async function sendCmd(id, key, value, msg) {
   catch (e) { toast(errMsg(e)); }
 }
 
+// "Kunci pada jam…" in the Kunci sheet: the start time as epoch ms (today, or tomorrow if passed), or 0 = now.
+function lockFromInput() {
+  const v = document.getElementById('lockat')?.value;
+  if (!v) return 0;
+  const [h, mi] = v.split(':').map(Number), t = new Date();
+  t.setHours(h, mi, 0, 0);
+  if (t.getTime() <= Date.now() + 30000) t.setDate(t.getDate() + 1);
+  return t.getTime();
+}
 // Phones ticked in the "several phones" card (all by default, remembered on this browser).
 function selected() { return S.sel ? S.devices.filter((d) => S.sel.includes(d.id)) : S.devices; }
 // Devices that are offline now get a command only when they are back online: say which ones.
@@ -1595,9 +1608,11 @@ function modalView() {
     <button class="cta" data-ringall="go">Bunyikan sekarang</button><button class="cta" style="background:#EEF2FF;color:#3730A3" data-ringall="stop">Hentikan bunyi</button>`;
   if (m === 'pause') inner = `<h2>Mod Bebas · ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Penapis web keluarga kekal ON.</p>${pick}<b style="font-size:14px">Sekatan ON semula secara automatik selepas:</b>${opts('data-pause')}`;
   const lockTxt = 'Semua app ditutup kecuali panggilan, SMS dan app Dibenarkan. Boleh dibuka dari dashboard, atau dengan PIN ibu bapa di peranti (30 minit). Kunci dibuka secara automatik selepas:';
-  if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${lockTxt}</p>${opts('data-lock')}`;
+  // "Kunci pada jam…": empty = lock now; a time = the lock starts then (today, or tomorrow if that time has passed).
+  const lockAt = `<div class="field"><label for="lockat">Mula kunci pada jam</label><input id="lockat" type="time"><small>Biarkan kosong untuk kunci sekarang. Perlukan PerisaiKids v1.0.113 (telefon) atau v1.0.7 (PC).</small></div>`;
+  if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${lockTxt}</p>${lockAt}${opts('data-lock')}`;
   const selNames = selected().map((x) => esc(x.name)).join(', ');
-  if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${lockTxt}</p>${opts('data-lockall')}`;
+  if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${lockTxt}</p>${lockAt}${opts('data-lockall')}`;
   if (m === 'bonus1') inner = `<h2>Bonus · ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Peranti terus dibuka selama masa bonus, walaupun sedang dikunci, dalam waktu jadual atau had harian telah tamat. App Disekat kekal tertutup. Selepas bonus tamat, peraturan biasa berjalan semula.</p>
     <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[[15, '+15 minit'], [30, '+30 minit'], [60, '+1 jam'], [120, '+2 jam']].map(([v, l]) => `<button data-bonus1="${v}">${l}</button>`).join('')}</div>`;
   // Bonus for the selected devices: always opens them for that long (Kunci, jadual or time up), then the rules come back.
@@ -2032,8 +2047,10 @@ document.addEventListener('click', async (e) => {
   if (d.cmd === 'resume') return sendCmd(S.kid, 'pause', { min: 0 }, 'Sekatan aplikasi ON semula');
   if (d.cmd === 'webon') return sendCmd(S.kid, 'web', { min: 0 }, 'Penapis web keluarga ON semula');
   if (d.pauseall) { const m = +d.pauseall; S.modal = null; render(); return sendCmdAll('pause', { min: m, keep: S.pkeep !== false }, pmsg(m, ' pada peranti dipilih')); }
-  if (d.lock) { const m = +d.lock; S.modal = null; render(); return sendCmd(S.kid, 'lock', { min: m }, m < 0 ? 'Peranti dikunci sehingga anda buka' : `Peranti dikunci ${m} minit`); }
-  if (d.lockall) { const m = +d.lockall; S.modal = null; render(); return sendCmdAll('lock', { min: m }, m < 0 ? 'Peranti dipilih dikunci sehingga anda buka' : `Peranti dipilih dikunci ${m} minit`); }
+  if (d.lock) { const m = +d.lock, from = lockFromInput(); S.modal = null; render();
+    return sendCmd(S.kid, 'lock', { min: m, ...(from ? { from } : {}) }, (from ? `Peranti akan dikunci pada ${jam(from)}` : 'Peranti dikunci') + (m < 0 ? ' sehingga anda buka' : ` ${m} minit`)); }
+  if (d.lockall) { const m = +d.lockall, from = lockFromInput(); S.modal = null; render();
+    return sendCmdAll('lock', { min: m, ...(from ? { from } : {}) }, (from ? `Peranti dipilih akan dikunci pada ${jam(from)}` : 'Peranti dipilih dikunci') + (m < 0 ? ' sehingga anda buka' : ` ${m} minit`)); }
   if (d.cmd === 'unlock') return sendCmd(S.kid, 'lock', { min: 0 }, 'Kunci peranti dibuka');
   if (d.okseen) { try { localStorage.setItem('pk_ok_seen', d.okseen); } catch {} return render(); }
   if (d.copyinv) { try { await navigator.clipboard.writeText(d.copyinv); toast('Kod disalin'); } catch { toast('Kod: ' + d.copyinv); } return; }
