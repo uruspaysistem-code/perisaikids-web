@@ -504,7 +504,7 @@ function deviceBox(d, link) {
       <div class="grow"><b>${esc(d.name)}${isPC(d) ? ' <small class="pcchip">PC</small>' : ''}</b><span style="color:${color}">${nextText(d)}</span><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}${st.appVersion ? ' · v' + esc(st.appVersion) : ''}</small></div>
       ${link ? ico('chev', '#94A3B8', 20) : pill(d)}</${link ? 'button' : 'div'}>
     ${nowLine(d, false)}
-    ${seen ? `<div class="fl-btns">${locked ? `<button class="fl-btn on" data-quick="unlock" data-id="${d.id}">${ico('unlock', '#fff', 18)}Buka kunci</button>` : `<button class="fl-btn" data-qmodal="lock" data-id="${d.id}">${ico('lock', '#3730A3', 18)}Kunci</button>`}
+    ${seen ? `<div class="fl-btns">${locked ? `<button class="fl-btn on" data-qmodal="unlock" data-id="${d.id}">${ico('unlock', '#fff', 18)}Buka kunci</button>` : `<button class="fl-btn" data-qmodal="lock" data-id="${d.id}">${ico('lock', '#3730A3', 18)}Kunci</button>`}
       <button class="fl-btn" data-qmodal="today" data-id="${d.id}">${ico('time', '#3730A3', 18)}± Masa</button></div>`
       : '<div class="info" style="font-size:13px">Menunggu peranti bersambung: pastikan internet ON dan buka PerisaiKids sekali.</div>'}
   </div>`;
@@ -550,7 +550,7 @@ function quickActs(d, big) {
   const { st, locked, webOff } = devState(d);
   const b = (attr, icon, color, label, on) => `<button class="qa${on ? ' on' : ''}${big ? ' big' : ''}" ${attr} data-id="${d.id}">${ico(icon, on ? '#fff' : color, big ? 24 : 22)}<span>${label}</span></button>`;
   return `<div class="qas">
-    ${locked ? b('data-quick="unlock"', 'unlock', '#fff', 'Buka kunci', true) : b('data-qmodal="lock"', 'lock', '#1E1B4B', 'Kunci')}
+    ${locked ? b('data-qmodal="unlock"', 'unlock', '#fff', 'Buka kunci', true) : b('data-qmodal="lock"', 'lock', '#1E1B4B', 'Kunci')}
     ${st.paused ? b('data-quick="resume"', 'check', '#fff', 'ON semula', true) : b('data-qmodal="pause"', 'unlock', '#1E1B4B', 'Buka app')}
     ${b('data-qmodal="extra"', 'time', '#1E1B4B', '± Masa')}
     ${webOff ? b('data-quick="webon"', 'web', '#fff', 'Web OFF', true) : b('data-qmodal="weboff"', 'web', '#15803D', 'Web ON')}
@@ -1610,6 +1610,10 @@ function modalView() {
   const lockTxt = 'Semua app ditutup kecuali panggilan, SMS dan app Dibenarkan. Boleh dibuka dari dashboard, atau dengan PIN ibu bapa di peranti (30 minit). Kunci dibuka secara automatik selepas:';
   // "Kunci pada jam…": empty = lock now; a time = the lock starts then (today, or tomorrow if that time has passed).
   const lockAt = `<div class="field"><label for="lockat">Mula kunci pada jam</label><input id="lockat" type="time"><small>Biarkan kosong untuk kunci sekarang. Perlukan PerisaiKids v1.0.113 (telefon) atau v1.0.7 (PC).</small></div>`;
+  if (m === 'unlock') inner = `<h2>Buka kunci ${esc(d?.name)}</h2>
+    <button class="cta" data-quick="unlock" data-id="${d?.id}">Buka sekarang</button>
+    <div class="field"><label for="unlockat">Atau buka pada jam</label><input id="unlockat" type="time"><small>Peranti kekal dikunci dan dibuka sendiri pada jam ini (hari ini, atau esok jika jam itu sudah lepas).</small></div>
+    <button class="cta" style="background:#EEF2FF;color:#3730A3" data-unlockat>Tetapkan jam buka kunci</button>`;
   if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${lockTxt}</p>${lockAt}${opts('data-lock')}`;
   const selNames = selected().map((x) => esc(x.name)).join(', ');
   if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${lockTxt}</p>${lockAt}${opts('data-lockall')}`;
@@ -1973,10 +1977,19 @@ document.addEventListener('click', async (e) => {
     if ('rent' in d) { R.entOn = !R.entOn; return saveRules(R.entOn ? '✓ Had masa skrin ON dan dihantar ke peranti' : '✓ Had masa skrin OFF dan dihantar ke peranti'); }
   }
   if (d.kid) { S.kid = d.kid; S.tab = 'kid'; window.scrollTo(0, 0); return render(); }
-  if (d.qmodal) { S.kid = d.id; S.modal = d.qmodal; S.wv = null; S.wk = null; render(); setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
+  if (d.qmodal) { S.kid = d.id; S.modal = d.qmodal; S.wv = null; S.wk = null; render(); if (d.qmodal !== 'unlock') setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
+  // "Buka kunci pada jam…": the lock now ends at that time (works on every app version: it is a lock that ends then).
+  if ('unlockat' in d && S.kid) {
+    const v = document.getElementById('unlockat')?.value;
+    if (!v) return toast('Pilih jam untuk buka kunci');
+    const [h, mi] = v.split(':').map(Number), t = new Date(); t.setHours(h, mi, 0, 0);
+    if (t.getTime() <= Date.now() + 30000) t.setDate(t.getDate() + 1);
+    S.modal = null; render();
+    return sendCmd(S.kid, 'lock', { min: Math.ceil((t.getTime() - Date.now()) / 60000) }, `Kunci akan dibuka pada ${jam(t.getTime())}`);
+  }
   if (d.quick) {
     S.kid = d.id;
-    if (d.quick === 'unlock') return sendCmd(d.id, 'lock', { min: 0 }, 'Kunci peranti dibuka');
+    if (d.quick === 'unlock') { if (S.modal === 'unlock') { S.modal = null; render(); } return sendCmd(d.id, 'lock', { min: 0 }, 'Kunci peranti dibuka'); }
     if (d.quick === 'normal') {
       const at = Date.now();
       try {
