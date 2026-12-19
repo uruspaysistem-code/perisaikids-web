@@ -519,7 +519,7 @@ const outdated = (d) => !isPC(d) && !!d?.status?.appVersion && (d.status.updAvai
 const kwList = (d) => (S.kwPend?.[d?.id] || d?.status?.cfg?.kw || []);
 // Blocked words on every selected device: each keeps its own list, changed by [fn].
 async function saveKwAll(fn, msg) {
-  const ds = selected().filter((x) => !isPC(x));
+  const ds = selected();
   if (!ds.length) return toast('Tandakan sekurang-kurangnya satu peranti');
   const at = Date.now(), b = writeBatch(db);
   S.kwPend = { ...(S.kwPend || {}) };
@@ -1113,8 +1113,8 @@ function kid() {
       ${row(`data-sched="${d.id}"`, 'cal', 'Jadual', on.length ? on.map((r) => esc(schName(r)) + ' ' + jamS(r.start) + '–' + jamS(r.end)).join(' · ') : 'Tiada jadual ON')}
       ${row(`data-rules="${d.id}"`, 'apps', 'App', `${(c.blk || []).length} disekat · ${(c.alw || []).length} dibenarkan`)}
       ${isPC(d) ? '' : row(`data-upd="${d.id}"`, 'down', 'Kemas kini aplikasi', st.appVersion ? 'v' + esc(st.appVersion) + (outdated(d) ? ' · versi baru tersedia, tekan untuk minta kemas kini' : ' · tekan untuk semak kemas kini') : 'Tekan untuk minta kemas kini', outdated(d) ? '#B45309' : '#64748B')}
-      ${isPC(d) ? '' : row(`data-modal="ytr"`, 'web', 'Mod Terhad YouTube', YTR_NAME[ytrOf(d)] + (ytrOf(d) ? ' · video tidak sesuai disembunyikan' : ' · tekan untuk hidupkan'), ytrOf(d) ? '#15803D' : '#64748B')}
-      ${isPC(d) ? '' : row(`data-modal="kw"`, 'ban', 'Kata kunci disekat', kwList(d).length ? esc(kwList(d).join(', ')) : 'Tiada · contoh: ultraman', '#7C3AED')}
+      ${row(`data-modal="ytr"`, 'web', 'Mod Terhad YouTube', YTR_NAME[ytrOf(d)] + (ytrOf(d) ? ' · video tidak sesuai disembunyikan' : ' · tekan untuk hidupkan'), ytrOf(d) ? '#15803D' : '#64748B')}
+      ${row(`data-modal="kw"`, 'ban', 'Kata kunci disekat', kwList(d).length ? esc(kwList(d).join(', ')) : 'Tiada · contoh: ultraman', '#7C3AED')}
       ${webOff ? row(`data-quick="webon" data-id="${d.id}"`, 'web', 'Penapis web OFF', 'Tekan untuk hidupkan semula sekarang', '#B91C1C')
         : row(`data-qmodal="weboff" data-id="${d.id}"`, 'web', 'Penapis web', 'ON · laman dewasa disekat', '#15803D')}
       ${isPC(d) ? '' : st.netCutUntil > Date.now() ? row(`data-quick="netcutend" data-id="${d.id}"`, 'web', 'Internet OFF', (st.netCutUntil > Date.now() + 365 * 864e5 ? 'Sehingga anda ON semula' : 'Hingga ' + t(st.netCutUntil)) + ' · tekan untuk ON sekarang', '#DC2626')
@@ -1616,9 +1616,9 @@ function modalView() {
   if (m === 'netoff') inner = `<h2>Matikan internet</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Semua app di <b>${esc(d?.name)}</b> tiada internet, termasuk WhatsApp. Panggilan telefon &amp; SMS biasa masih boleh, dan anda masih boleh kawal peranti ini.</p>
     <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[[15, '15 min'], [30, '30 min'], [60, '1 jam'], [120, '2 jam']].map(([v, l]) => `<button data-netoff="${v}" data-id="${d?.id}">${l}</button>`).join('')}</div>
     <button data-netoff="0" data-id="${d?.id}" style="min-height:48px;border-radius:14px;font-weight:700;font-size:15px;background:#fff;border:1.5px solid #FCA5A5;color:#B91C1C;font-family:inherit;cursor:pointer">Sehingga saya ON semula</button>`;
-  if (m === 'ytr') inner = `<h2>Mod Terhad YouTube</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">${YTR_INFO} Berfungsi di aplikasi YouTube dan YouTube dalam pelayar pada <b>${esc(d?.name)}</b>. Perlukan PerisaiKids v1.0.109 dan penapis web ON.</p>${ytrBtns(ytrOf(d), 'data-ytr')}`;
+  if (m === 'ytr') inner = `<h2>Mod Terhad YouTube</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">${YTR_INFO} ${isPC(d) ? `Berfungsi di Chrome, Edge dan Brave pada <b>${esc(d?.name)}</b>. Perlukan PerisaiKids PC v1.0.5; muat semula tab YouTube selepas ditukar.` : `Berfungsi di aplikasi YouTube dan YouTube dalam pelayar pada <b>${esc(d?.name)}</b>. Perlukan PerisaiKids v1.0.110 dan penapis web ON.`}</p>${ytrBtns(ytrOf(d), 'data-ytr')}`;
   if (m === 'kw') { const list = kwList(d);
-    inner = `<h2>Kata kunci disekat</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Video, carian atau laman yang memaparkan perkataan ini akan ditutup serta-merta di <b>${esc(d?.name)}</b>. Berfungsi di YouTube, YouTube Kids, TikTok, Facebook, Instagram dan pelayar web. Perlukan PerisaiKids v1.0.108.</p>
+    inner = `<h2>Kata kunci disekat</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Video, carian atau laman yang memaparkan perkataan ini akan ditutup serta-merta di <b>${esc(d?.name)}</b>. ${isPC(d) ? 'Di PC: tab pelayar (Chrome, Edge, Firefox, Brave) yang tajuknya mengandungi perkataan ini ditutup, contohnya video YouTube atau hasil carian. Perlukan PerisaiKids PC v1.0.5.' : 'Berfungsi di YouTube, YouTube Kids, TikTok, Facebook, Instagram dan pelayar web. Perlukan PerisaiKids v1.0.108.'}</p>
     <form id="kwform" style="display:flex;flex-direction:column;gap:10px"><div class="field"><label for="kwin">Tambah perkataan</label><input id="kwin" maxlength="60" placeholder="Contoh: ultraman" autocomplete="off" required></div><button class="cta" type="submit">Tambah</button></form>
     ${list.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px">${list.map((w) => `<button data-kwdel="${esc(w)}" aria-label="Buang ${esc(w)}" style="min-height:40px;padding:0 12px;border-radius:12px;border:1px solid #C7D2FE;background:#EEF2FF;color:#3730A3;font:inherit;font-size:14px;font-weight:600;cursor:pointer">${esc(w)} ✕</button>`).join('')}</div>
     <small style="color:#64748B;font-size:12.5px;line-height:1.5">Tekan perkataan untuk membuangnya. Ejaan berbeza seperti "ultra man" dan "ultra-man" turut disekat.</small>` : '<small style="color:#64748B;font-size:13px">Belum ada perkataan disekat.</small>'}`; }
