@@ -46,11 +46,39 @@ export default {
     const [, kind, raw] = url.pathname.split('/');
     const token = (raw || '').replace(/\.mobileconfig$/, '');
     if (kind === 'p' && /^[a-z0-9]{8,40}$/.test(token)) return profile(token, url.host, ctx);
-    if (kind === 'q' && /^[a-z0-9]{8,40}$/.test(token)) return doh(req, url, token, ctx);
+    if (kind === 'q' && /^[a-z0-9]{8,40}$/.test(token)) { markSeen(token, env, ctx); return doh(req, url, token, ctx); }
+    if (url.pathname === '/s') return seen(url, env);
     if (url.pathname === '/') return new Response('PerisaiKids DNS', { headers: { 'content-type': 'text/plain' } });
     return new Response('Not found', { status: 404 });
   },
 };
+
+// ---------- last seen ----------
+// When a device's DNS last reached us, for the dashboard's "profil tidak aktif" warning.
+// Saved in KV (binding SEEN) at most once every 20 minutes per device, to stay inside the free write limit.
+const SEEN_EVERY = 20 * 60000, SEEN_MEM = new Map();
+function markSeen(token, env, ctx) {
+  if (!env.SEEN) return;
+  const now = Date.now();
+  if (now - (SEEN_MEM.get(token) || 0) < SEEN_EVERY) return;
+  SEEN_MEM.set(token, now);
+  if (SEEN_MEM.size > 5000) SEEN_MEM.clear();
+  ctx.waitUntil((async () => {
+    const k = new Request('https://seen.local/' + token);
+    if (await caches.default.match(k)) return; // another copy of the worker here saved it lately
+    await caches.default.put(k, new Response('1', { headers: { 'cache-control': 'max-age=1200' } }));
+    await env.SEEN.put(token, String(now), { expirationTtl: 60 * 86400 });
+  })().catch(() => {}));
+}
+// GET /s?t=token1,token2 → {"token1": last seen in ms, or 0 if never}
+async function seen(url, env) {
+  const ts = (url.searchParams.get('t') || '').split(',').filter((t) => /^[a-z0-9]{8,40}$/.test(t)).slice(0, 20);
+  const out = {};
+  if (env.SEEN) await Promise.all(ts.map(async (t) => { const v = await env.SEEN.get(t); out[t] = v ? +v : 0; }));
+  return new Response(JSON.stringify(out), {
+    headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' },
+  });
+}
 
 // ---------- policy ----------
 const MEM = new Map();

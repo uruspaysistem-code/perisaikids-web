@@ -716,6 +716,7 @@ function listen(uid) {
   }, (e) => toast(errMsg(e))));
   unsubs.push(onSnapshot(query(collection(db, 'idns'), where('fid', '==', uid)), (s) => {
     S.iphones = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.at || 0) - (b.at || 0));
+    loadSeen(true);
     if (S.modal === 'ios') render(); else liveRender();
   }, () => {}));
 }
@@ -823,6 +824,42 @@ const iosUrl = (t) => `${DNS_HOST}/p/${t}`;
 const isTv = (p) => p?.kind === 'tv';
 const devWord = (p) => (isTv(p) ? 'TV' : 'iPhone');
 const tvCode = (t) => String(t).match(/.{1,4}/g).join('-');
+
+// ---- "Profil tidak aktif": when each iPhone/TV's DNS last reached the Smart DNS (saved there every ~20 min).
+const IOS_IDLE = 2 * 3600000, SEEN_START = Date.UTC(2026, 11, 19, 13, 35);
+let seenFetchedAt = 0;
+async function loadSeen(force) {
+  const ids = (S.iphones || []).map((p) => p.id);
+  if (!ids.length || (!force && Date.now() - seenFetchedAt < 120000)) return;
+  seenFetchedAt = Date.now();
+  try {
+    const r = await fetch(`${DNS_HOST}/s?t=${ids.join(',')}`, { cache: 'no-store' });
+    if (r.ok) { S.iosSeen = await r.json(); liveRender(); }
+  } catch (e) { /* no answer: show nothing rather than a wrong warning */ }
+}
+// null = not known yet; else { bad, text }.
+function seenInfo(p) {
+  const all = S.iosSeen;
+  if (!all || !(p.id in all)) return null;
+  const t = all[p.id];
+  // Tracking started on SEEN_START: give devices that were asleep then time to show up before warning.
+  if (!t) return Date.now() - Math.max(p.at || 0, SEEN_START) > (p.at > SEEN_START ? 30 * 60000 : IOS_IDLE)
+    ? { bad: true, text: `Profil belum aktif · ${devWord(p)} belum bersambung ke Smart DNS` }
+    : { bad: false, text: 'Menunggu sambungan pertama ke Smart DNS' };
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 25) return { bad: false, text: 'Smart DNS aktif · penapis web aktif' };
+  const ago = m < 60 ? m + ' min lalu' : m < 1440 ? Math.round(m / 60) + ' jam lalu' : new Date(t).toLocaleDateString('ms-MY');
+  return Date.now() - t > IOS_IDLE ? { bad: true, text: 'Profil mungkin tidak aktif · kali terakhir ' + ago } : { bad: false, text: 'Smart DNS · dilihat ' + ago };
+}
+const seenSmall = (p) => { const i = seenInfo(p); return `<small${i?.bad ? ' style="color:#B91C1C;font-weight:700"' : ''}>${i ? (i.bad ? '⚠ ' : '') + esc(i.text) : 'Smart DNS · penapis web aktif'}</small>`; };
+function seenWarn(p) {
+  const i = seenInfo(p);
+  if (!i?.bad) return '';
+  const steps = isTv(p)
+    ? '1. Pastikan TV bersambung ke internet.<br>2. Buka app <b>PerisaiKids TV</b> dan pastikan tertulis <b>Perlindungan aktif</b>. Jika tidak, tekan <b>Hidupkan perlindungan</b>.'
+    : `Di ${devWord(p)}, buka Settings › General › VPN, DNS &amp; Device Management:<br>1. Tekan <b>DNS</b> dan pilih <b>PerisaiKids · ${esc(p.name || '')}</b>.<br>2. Buang profil PerisaiKids yang lama dan app kawalan lain yang memasang VPN.<br>3. Matikan WiFi, kemudian hidupkan semula.`;
+  return `<div class="info" style="background:#FEE2E2;color:#7F1D1D;border:0;font-size:13.5px;line-height:1.6"><b>⚠ ${esc(i.text)}</b><br>Kunci, Bonus dan sekatan app tidak berkesan selagi profil tidak aktif.<br>${steps}</div>`;
+}
 function newToken() { const a = crypto.getRandomValues(new Uint8Array(20)); return [...a].map((n) => 'abcdefghijklmnopqrstuvwxyz0123456789'[n % 36]).join(''); }
 const IPH = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B3FC4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>';
 // The iPhone's state, worded like the other devices: [chip, colour, big text, line under it, what happens next].
@@ -859,7 +896,7 @@ function iosCard(p) {
     <button class="fl-use" data-ios="${p.id}"><div class="grow"><b>${apps.length}</b><span>App disekat</span></div>
       <div class="fl-apps">${apps.slice(0, 3).map((a) => `<i title="${esc(iosName(a))}">${esc(iosName(a)[0])}</i>`).join('')}</div></button>
     <div class="fl-dev"><button data-ios="${p.id}" class="fl-devrow">${ico(isTv(p) ? 'tv' : 'phone', '#334155', 30)}
-      <div class="grow"><b>${esc(p.name || devWord(p))} <small class="pcchip">${devWord(p)}</small></b><span style="color:${color}">${next}</span><small>Smart DNS · penapis web aktif</small></div>
+      <div class="grow"><b>${esc(p.name || devWord(p))} <small class="pcchip">${devWord(p)}</small></b><span style="color:${color}">${next}</span>${seenSmall(p)}</div>
       ${ico('chev', '#94A3B8', 20)}</button>
       <div class="fl-btns">${off ? btn('normal', 'unlock', 'Buka kunci', true) : btn('lock', 'lock', 'Kunci', false)}
         ${bonus ? btn('normal', 'check', 'Tamatkan bonus', true) : btn('bonus', 'time', 'Bonus', false)}</div></div></div>`;
@@ -874,6 +911,7 @@ function iosPage() {
       <span class="fl-ic" style="background:#EDE7FF">${isTv(p) ? ico('tv', '#5B3FC4', 20) : IPH}</span>
       <div class="grow"><h1>${esc(p.name || devWord(p))}</h1><small>${isTv(p) ? 'Android TV · app PerisaiKids TV' : 'iPhone · Smart DNS · profil dipasang'}</small></div></div>
   <div class="body">
+    ${seenWarn(p)}
     <div class="pk-lbl">STATUS &amp; MOD</div>
     <div class="card pk-time" style="gap:6px">
       <span style="align-self:flex-start;font-size:11.5px;font-weight:800;letter-spacing:.6px;padding:4px 9px;border-radius:999px;background:#F1EEF9;color:${cc}">${chip}</span>
@@ -2278,7 +2316,7 @@ onAuthStateChanged(auth, (u) => {
   try { localStorage.setItem('pk_email', u.email || ''); localStorage.setItem('pk_in', '1'); } catch (e) {}
 });
 // Refresh "dilihat x min lalu" labels.
-setInterval(() => { if (S.user && ['home', 'kid'].includes(S.tab)) liveRender(); }, 60000);
+setInterval(() => { if (S.user && ['home', 'kid', 'ios'].includes(S.tab)) { loadSeen(); liveRender(); } }, 60000);
 
 // ---------------------------------------------------------------- show / hide password
 // Every password box gets an eye button so parents can check what they typed.
