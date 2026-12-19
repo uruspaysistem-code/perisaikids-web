@@ -819,17 +819,64 @@ const iosName = (k) => (IOS_APPS.find((a) => a[0] === k) || [k, k])[1];
 const iosOff = (p) => p.off && (!p.offUntil || p.offUntil > Date.now());
 const iosUrl = (t) => `${DNS_HOST}/p/${t}`;
 function newToken() { const a = crypto.getRandomValues(new Uint8Array(20)); return [...a].map((n) => 'abcdefghijklmnopqrstuvwxyz0123456789'[n % 36]).join(''); }
+const IPH = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B3FC4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>';
+// The iPhone's state, worded like the other devices: [chip, colour, big text, line under it, what happens next].
+function iosState(p) {
+  const off = iosOff(p), bonus = !off && iosBonus(p), apps = p.apps || [], now = Date.now();
+  const left = (u) => fmt(Math.max(1, Math.ceil((u - now) / 60000)));
+  if (off) return ['DIKUNCI', '#1E1B4B', p.offUntil ? left(p.offUntil) : 'Dikunci', p.offUntil ? 'baki kunci' : 'sehingga dibuka oleh ibu bapa',
+    `Internet ditutup${p.offUntil ? ' hingga ' + jam(p.offUntil) : ''}. WhatsApp, panggilan dan perkhidmatan Apple masih boleh digunakan.`];
+  if (bonus) return ['BONUS', '#B45309', left(p.bonusUntil), 'baki bonus',
+    `Hingga ${jam(p.bonusUntil)}, kemudian ikut peraturan semula. Laman tidak sesuai untuk kanak-kanak tetap disekat.`];
+  return ['IKUT PERATURAN', '#15803D', 'Dilindungi', `${apps.length ? apps.length + ' app disekat' : 'Tiada app disekat'} · penapis web aktif`,
+    'Internet dibenarkan, kecuali app yang disekat dan laman tidak sesuai untuk kanak-kanak.'];
+}
+// Kunci · Peraturan · Bonus, the same switch as Android and PC. id: the iPhone the buttons act on.
+function iosSegs(p) {
+  const off = iosOff(p), bonus = !off && iosBonus(p);
+  const seg = (k, icon, label, on) => `<button class="pk-seg ${{ lock: 'k', normal: 'b', bonus: 'f' }[k]}${on ? ' on' : ''}" data-iosmode="${k}" data-iosid="${p.id}">${ico(icon, on ? '#fff' : '#1E1B4B', 18)}${label}</button>`;
+  return `<div class="pk-segs" role="group" aria-label="Mod ${esc(p.name || 'iPhone')}">${seg('lock', 'lock', 'Kunci', off)}${seg('normal', 'set', 'Peraturan', !off && !bonus)}${seg('bonus', 'time', 'Bonus', bonus)}</div>`;
+}
 function iosCard(p) {
-  const off = iosOff(p), apps = p.apps || [];
-  const line = off ? `<span class="pill bad">🔒 Dikunci${p.offUntil ? ' hingga ' + jam(p.offUntil) : ''}</span>`
-    : iosBonus(p) ? `<span class="pill" style="background:#FEF3C7;color:#78350F">⏳ Bonus hingga ${jam(p.bonusUntil)}</span>`
-    : apps.length ? `<span class="pill" style="background:#FEF3C7;color:#78350F">Disekat: ${esc(apps.map(iosName).join(', '))}</span>`
-    : '<span class="pill" style="background:#DCFCE7;color:#166534">● Penapis web aktif</span>';
-  return `<div class="fl-card" style="padding:14px 16px;gap:10px"><div style="display:flex;align-items:center;gap:12px">
-      <span style="width:42px;height:42px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:22px">📱</span>
-      <div class="grow" style="min-width:0"><b style="font-size:16px;color:#1E1B4B">${esc(p.name || 'iPhone')}</b><div style="font-size:12.5px;color:#64748B">iPhone / iPad</div></div>
-      <button class="cta" style="width:auto;height:40px;padding:0 16px;font-size:14px" data-ios="${p.id}">Kawal</button></div>
-    <div>${line}</div></div>`;
+  const [chip, cc, , , next] = iosState(p);
+  return `<div class="fl-card" style="padding:14px 16px;gap:12px">
+    <button data-ios="${p.id}" style="display:flex;align-items:center;gap:12px;border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%">
+      <span class="fl-ic" style="background:#EDE7FF">${IPH}</span>
+      <span class="grow" style="min-width:0"><b style="display:block;font-size:16px;color:#1E1B4B">${esc(p.name || 'iPhone')}</b><span style="font-size:12.5px;color:#64748B">iPhone · Smart DNS</span></span>
+      <span style="font-size:11px;font-weight:800;letter-spacing:.5px;padding:4px 8px;border-radius:8px;background:#F1EEF9;color:${cc}">${chip}</span>
+      ${ico('chev', '#94A3B8', 18)}</button>
+    <span style="font-size:13px;color:#475569;line-height:1.45">${next}</span>
+    ${iosSegs(p)}</div>`;
+}
+// One iPhone's own page, laid out like an Android or PC device page.
+function iosPage() {
+  const p = (S.iphones || []).find((x) => x.id === S.ios);
+  if (!p) { S.tab = 'home'; return home(); }
+  const [chip, cc, big, sub, next] = iosState(p), apps = p.apps || [];
+  const row = (attr, icon, title, s, color) => `<button class="li" ${attr}><span class="fl-ic">${ico(icon, color || '#4338CA', 20)}</span><span class="t"><b>${title}</b><span>${s}</span></span>${ico('chev', '#94A3B8', 18)}</button>`;
+  return `<div class="v2bar"><button class="back" aria-label="Kembali" data-tab="home">${back}</button>
+      <span class="fl-ic" style="background:#EDE7FF">${IPH}</span>
+      <div class="grow"><h1>${esc(p.name || 'iPhone')}</h1><small>iPhone · Smart DNS · profil dipasang</small></div></div>
+  <div class="body">
+    <div class="pk-lbl">STATUS &amp; MOD</div>
+    <div class="card pk-time" style="gap:6px">
+      <span style="align-self:flex-start;font-size:11.5px;font-weight:800;letter-spacing:.6px;padding:4px 9px;border-radius:999px;background:#F1EEF9;color:${cc}">${chip}</span>
+      <div class="pk-big" style="margin-top:8px">${big}</div>
+      <span style="font-size:14px;color:#475569">${sub}</span>
+      <span style="font-size:14px;color:#1E1B4B;line-height:1.45;margin:6px 0 8px">${next}</span>
+      ${iosSegs(p)}</div>
+    <div class="pk-lbl">TETAPAN</div>
+    <div class="list">
+      ${row('data-modal="iosapps"', 'ban', 'Sekat app', apps.length ? esc(apps.map(iosName).join(', ')) : 'Tiada app disekat · tekan untuk pilih', '#B91C1C')}
+      ${row('data-modal="iosytr"', 'web', 'Mod Terhad YouTube', YTR_NAME[p.ytr || 0] + (p.ytr ? ' · video tidak sesuai disembunyikan' : ' · tekan untuk hidupkan'), p.ytr ? '#15803D' : '#64748B')}
+      <div class="li"><span class="fl-ic">${ico('web', '#15803D', 20)}</span><span class="t"><b>Penapis web</b><span>ON · laman tidak sesuai untuk kanak-kanak disekat</span></span></div>
+      ${row('data-modal="iosqr"', 'set', 'Profil iPhone', 'Dipasang · QR untuk pasang semula', '#64748B')}
+    </div>
+    <div class="info" style="font-size:13px;line-height:1.5">Pada iPhone, PerisaiKids mengawal <b>penggunaan internet</b>. Had masa skrin, jadual dan kata kunci disekat hanya tersedia pada Android dan PC.</div>
+    <div class="list">
+      <button class="li" data-iosdel="${S.iosDelAsk ? 'yes' : 'ask'}">${ico('ban', '#B91C1C')}<span class="t"><b style="color:#991B1B">${S.iosDelAsk ? 'Tekan sekali lagi untuk buang' : 'Buang iPhone dari dashboard'}</b><span>Buang juga profil di iPhone itu selepas ini</span></span></button>
+    </div>
+  </div>`;
 }
 let qrLib = null;
 function loadQr() { return qrLib || (qrLib = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = () => ok(window.qrcode); s.onerror = no; document.head.appendChild(s); })); }
@@ -1639,6 +1686,12 @@ function modalView() {
   if (m === 'lockall') inner = `<h2>Kunci ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selNames}</b>. ${lockTxt}</p>${lockAt}${lockOpts('data-lockall')}`;
   // iPhone: Kunci and Bonus open their own sheet, like the Android device sheet.
   const ip = S.iphones?.find((x) => x.id === S.ios);
+  if (m === 'iosapps' && ip) { const apps = ip.apps || [];
+    inner = `<h2>Sekat app · ${esc(ip.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Tekan untuk sekat atau benarkan. Berkuat kuasa dalam 1 hingga 3 minit.</p>
+    <div class="kids" style="flex-wrap:wrap">${IOS_APPS.map(([k, l]) => { const on = apps.includes(k); return `<button aria-pressed="${on}" data-iosapp="${k}" style="${on ? 'background:#FEE2E2;color:#991B1B;border-color:#FCA5A5' : ''}">${on ? '🚫 ' : ''}${l}</button>`; }).join('')}</div>
+    <button class="cta" data-close>Siap</button>`; }
+  if (m === 'iosytr' && ip) inner = `<h2>Mod Terhad YouTube · ${esc(ip.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${YTR_INFO}</p>${ytrBtns(ip.ytr || 0, 'data-iosytr')}`;
+  if (m === 'iosqr' && ip) inner = `<h2>Profil · ${esc(ip.name)}</h2>${iosProfileBox(ip.id)}`;
   if (m === 'ioslock') inner = `<h2>Kunci ${esc(ip?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Internet iPhone ditutup. WhatsApp, panggilan dan perkhidmatan Apple masih boleh digunakan. Kunci dibuka secara automatik selepas tempoh yang dipilih, atau apabila anda tekan Ikut peraturan.</p>
     <div class="wheelbox">${wheel(IOS_LOCK, lockLabel)}<button class="cta" style="background:#1E1B4B" data-wset="data-iosnet" data-iosnet="${S.wv}">Kunci sekarang</button></div>
     <button class="cta" style="background:#fff;color:#1E1B4B;border:1.5px solid #C7D2FE" data-iosnet="0">Kunci sehingga dibuka</button>`;
@@ -1701,7 +1754,7 @@ function render() {
   if (!S.family.pin) { nav.hidden = true; $('#view').innerHTML = needPinView(); lastHtml = ''; return; }
   nav.hidden = false;
   listenEvents(S.tab === 'act');
-  const v = S.tab === 'limits' ? limitsView() : S.tab === 'sched' ? schedView() : S.tab === 'rules' ? rulesView() : S.tab === 'kid' ? kid() : S.tab === 'pin' ? pinView() : S.tab === 'act' ? act() : S.tab === 'acc' ? acc() : home();
+  const v = S.tab === 'limits' ? limitsView() : S.tab === 'sched' ? schedView() : S.tab === 'rules' ? rulesView() : S.tab === 'kid' ? kid() : S.tab === 'pin' ? pinView() : S.tab === 'ios' ? iosPage() : S.tab === 'act' ? act() : S.tab === 'acc' ? acc() : home();
   const html = v + modalView();
   if (html === lastHtml) return; // nothing changed: no repaint, no flicker
   lastHtml = html;
@@ -1840,24 +1893,25 @@ document.addEventListener('click', async (e) => {
   const d = b.dataset;
   if ('close' in d) { S.modal = null; S.iosNew = null; return render(); }
   if (d.modal === 'iphone') S.iosNew = null;
-  if (d.ios) { S.ios = d.ios; S.iosShowQr = false; S.iosDelAsk = false; S.iosMode = null; S.modal = 'ios'; return render(); }
+  if (d.ios) { S.ios = d.ios; S.iosDelAsk = false; S.modal = null; S.tab = 'ios'; window.scrollTo(0, 0); return render(); }
   if (d.iosqr) { S.iosShowQr = d.iosqr === '1'; return render(); }
   if (d.iosapp && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
     const on = !(p.apps || []).includes(d.iosapp), apps = on ? [...(p.apps || []), d.iosapp] : (p.apps || []).filter((k) => k !== d.iosapp);
     p.apps = apps; render(); return iosSave({ apps }, `✓ ${iosName(d.iosapp)} ${on ? 'disekat' : 'dibenarkan'} di ${p.name}`); }
+  if (d.iosmode && d.iosid) S.ios = d.iosid;
   if (d.iosmode && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
     if (d.iosmode !== 'normal') { const lk = d.iosmode === 'lock'; S.modal = lk ? 'ioslock' : 'iosbonus'; S.wv = lk ? 60 : 30; return render(); }
     S.iosMode = null; p.off = false; p.offUntil = 0; p.bonusUntil = 0; render();
     return iosSave({ off: false, offUntil: 0, bonusUntil: 0 }, `✓ ${p.name} kini ikut peraturan`); }
   if (d.iosbonus && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
-    const m = +d.iosbonus, until = Date.now() + m * 60000; S.iosMode = null; S.modal = 'ios'; p.off = false; p.offUntil = 0; p.bonusUntil = until; render();
+    const m = +d.iosbonus, until = Date.now() + m * 60000; S.iosMode = null; S.modal = null; p.off = false; p.offUntil = 0; p.bonusUntil = until; render();
     return iosSave({ off: false, offUntil: 0, bonusUntil: until }, `✓ Bonus ${m >= 60 ? m / 60 + ' jam' : m + ' minit'} untuk ${p.name}: app yang disekat dibuka hingga ${jam(until)}`); }
-  if (d.iosnet && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return; S.iosMode = null; S.modal = 'ios'; p.bonusUntil = 0;
+  if (d.iosnet && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return; S.iosMode = null; S.modal = null; p.bonusUntil = 0;
     if (d.iosnet === 'on') { p.off = false; p.offUntil = 0; render(); return iosSave({ off: false, offUntil: 0 }, `✓ Internet ${p.name} dihidupkan`); }
     const m = +d.iosnet, until = m ? Date.now() + m * 60000 : 0; p.off = true; p.offUntil = until; render();
     return iosSave({ off: true, offUntil: until, bonusUntil: 0 }, `✓ ${p.name} dikunci${m ? ' hingga ' + jam(until) : ' sehingga dibuka'}`); }
   if (d.iosdel && S.ios) { if (d.iosdel === 'ask') { S.iosDelAsk = true; return render(); }
-    const t = S.ios; S.modal = null; S.ios = null; render();
+    const t = S.ios; S.modal = null; S.ios = null; S.tab = 'home'; render();
     try { await deleteDoc(doc(db, 'idns', t)); toast('✓ iPhone dibuang. Buang juga profil di iPhone itu (Settings › General › VPN & Device Management).'); } catch (e) { toast(errMsg(e)); }
     return; }
   // Child picker on the home page: show all children or just one.
