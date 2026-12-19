@@ -147,7 +147,10 @@ function devState(d) {
   if (xe && xe.min && xe.at > full && Date.now() - xe.at < 20 * 60000 && st2.limitMin > 0 && (!xe.day || xe.day === new Date().toISOString().slice(0, 10))) {
     st2.limitMin = Math.max(0, st2.limitMin + xe.min);
     st2.extraMin = (st2.extraMin || 0) + xe.min;
+    if (!st2.limitMin) st2.limitZero = true;
   }
+  // The parent took away all of today's time: the phone reports limit 0, which means no time left (not "no limit").
+  if (!st2.limitMin && (st2.extraMin || 0) < 0 && st.cfg?.entOn !== false) st2.limitZero = true;
   // Bonus sent but not yet received by the phone (pause is acknowledged; extra is judged by time).
   const ex = d.cmd?.extra;
   const bonusWait = (pending(pc, 'pause') && paused) || !!(ex && ex.min > 0 && ex.at && Date.now() - ex.at < 24 * 3600000 && ex.at - 120000 > seen);
@@ -215,7 +218,7 @@ function cardState(d) {
   if (st.paused) return ['free', 'time', st.pausedUntil && st.pausedUntil < 4e12 ? 'Bonus · baki ' + fmt(Math.max(1, Math.ceil((st.pausedUntil - Date.now()) / 60000))) : 'Bonus · tiada had masa'];
   const sc = activeSched(st);
   if (sc) return ['closed', 'moon', schName(sc) + ' · hingga ' + jamS(sc.end)];
-  if (lim && used >= lim && !oldCount(st)) return ['closed', 'time', 'Masa habis hari ini'];
+  if (((lim && used >= lim) || st.limitZero) && !oldCount(st)) return ['closed', 'time', 'Masa habis hari ini'];
   if (!online) return ['off', 'wifi', seenText(seen)];
   return ['open', 'check', lim ? 'Terbuka · baki ' + fmt(Math.max(0, lim - used)) : 'Terbuka · tiada had masa'];
 }
@@ -411,6 +414,7 @@ function leftText(st) {
   // During a bonus the phone is open until the bonus ends: show that, same as the card header.
   if (st.paused && st.pausedUntil > Date.now()) return st.pausedUntil < 4e12 ? 'Bonus · baki ' + fmt(Math.max(1, Math.ceil((st.pausedUntil - Date.now()) / 60000))) : 'Bonus · tiada had masa';
   if (oldCount(st)) return 'Had masa perlu v1.0.63';
+  if (st.limitZero || (!st.limitMin && (st.extraMin || 0) < 0 && st.cfg?.entOn !== false)) return 'Masa habis hari ini';
   const lim = st.limitMin || 0, used = st.usedMin || 0;
   if (!lim) return 'Tiada had masa';
   return used >= lim ? 'Masa habis hari ini' : 'Baki ' + fmt(lim - used);
@@ -425,21 +429,21 @@ function usageCard(d, big) {
 }
 // Phone page: everything about time in one box (used / limit, bar, top apps, ± Masa, Tukar had).
 function timeBox(d) {
-  const st = d.status || {}, c = st.cfg || {}, lim = st.limitMin || 0, used = usedOf(st), left = lim - used;
+  const st = devState(d).st, c = st.cfg || {}, z = !!st.limitZero, lim = st.limitMin || 0, used = usedOf(st), left = lim - used;
   const top = (st.topApps || []).slice(0, 3);
-  const pct = lim ? Math.min(100, Math.round(used / lim * 100)) : 0;
-  const col = !lim ? '#94A3B8' : left <= 0 ? '#DC2626' : left <= 15 ? '#F59E0B' : '#16A34A';
+  const pct = z ? 100 : lim ? Math.min(100, Math.round(used / lim * 100)) : 0;
+  const col = z ? '#DC2626' : !lim ? '#94A3B8' : left <= 0 ? '#DC2626' : left <= 15 ? '#F59E0B' : '#16A34A';
   const seen = !!d.status;
   return `<div class="card pk-time">
     <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px">
       <div><span class="pk-big">${oldCount(st) ? '±' : ''}${fmt(used)}</span>${lim ? ` <span class="sub">/ ${fmt(lim)}</span>` : ''}
-        <div style="font-size:13px;font-weight:700;color:${col};margin-top:4px">${st.paused && st.pausedUntil > Date.now() ? leftText(st) + (lim ? ' · had harian ' + (left > 0 ? 'baki ' + fmt(left) : 'habis') : '') : !lim ? 'Tiada had masa' : left > 0 ? 'Baki ' + fmt(left) : 'Masa habis hari ini'}</div></div>
+        <div style="font-size:13px;font-weight:700;color:${col};margin-top:4px">${st.paused && st.pausedUntil > Date.now() ? leftText(st) + (lim ? ' · had harian ' + (left > 0 ? 'baki ' + fmt(left) : 'habis') : '') : z ? 'Masa habis hari ini · semua masa hari ini telah ditolak' : !lim ? 'Tiada had masa' : left > 0 ? 'Baki ' + fmt(left) : 'Masa habis hari ini'}</div></div>
       <div class="fl-apps">${top.map((a) => `<i${a.p ? ` data-icp="${esc(a.p)}"` : ''} title="${esc(a.label)}">${esc((a.label || '?')[0].toUpperCase())}</i>`).join('')}</div>
     </div>
-    ${lim ? `<div class="pk-bar"><i style="width:${pct}%;background:${col}"></i></div>` : ''}
-    <small class="sub" style="display:block;margin-top:${lim ? 0 : 8}px">${c.entOn === false || !lim ? 'Had harian OFF' : 'Had: ' + weekText(c) + (st.extraMin ? ` · hari ini ${st.extraMin > 0 ? '+' : '−'}${fmt(Math.abs(st.extraMin))}` : '')}</small>
-    ${seen ? `<div class="pk-2">${lim ? `<button class="fl-btn" data-qmodal="today" data-id="${d.id}">${ico('time', '#3730A3', 18)}± Masa hari ini</button>` : ''}
-      <button class="fl-btn" data-limits="${d.id}">${ico('hour', '#3730A3', 18)}${lim ? 'Tukar had' : 'Set had masa'}</button></div>` : ''}
+    ${lim || z ? `<div class="pk-bar"><i style="width:${pct}%;background:${col}"></i></div>` : ''}
+    <small class="sub" style="display:block;margin-top:${lim || z ? 0 : 8}px">${c.entOn === false || (!lim && !z) ? 'Had harian OFF' : 'Had: ' + weekText(c) + (st.extraMin ? ` · hari ini ${st.extraMin > 0 ? '+' : '−'}${fmt(Math.abs(st.extraMin))}` : '')}</small>
+    ${seen ? `<div class="pk-2">${lim || z ? `<button class="fl-btn" data-qmodal="today" data-id="${d.id}">${ico('time', '#3730A3', 18)}± Masa hari ini</button>` : ''}
+      <button class="fl-btn" data-limits="${d.id}">${ico('hour', '#3730A3', 18)}${lim || z ? 'Tukar had' : 'Set had masa'}</button></div>` : ''}
   </div>`;
 }
 // Live "now using" (phone v1.0.70+). Elapsed time uses the phone's own clock, so a skewed clock doesn't matter.
@@ -472,6 +476,7 @@ function nextText(d) {
   // The header already shows the time left: this line says the clock time it runs out (if used without a break).
   if (activeSched(st)) return lim && !oldCount(st) && used >= lim ? 'Had harian telah tamat' : 'Ikut jadual';
   if (oldCount(st)) return 'Had masa perlu v1.0.63';
+  if (st.limitZero) return 'Semua masa hari ini telah ditolak';
   if (!lim) return 'Tiada had harian';
   return used >= lim ? 'Had harian telah tamat' : 'Dijangka tamat pada ' + jam(now + (lim - used) * 60000);
 }
