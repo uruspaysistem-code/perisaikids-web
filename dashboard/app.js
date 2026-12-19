@@ -816,9 +816,7 @@ const DNS_HOST = 'https://perisaikids-dns.uruspay-sistem.workers.dev';
 const IOS_APPS = [['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['instagram', 'Instagram'], ['facebook', 'Facebook & Messenger'], ['snapchat', 'Snapchat'], ['x', 'X (Twitter)'], ['threads', 'Threads'],
   ['roblox', 'Roblox'], ['mlbb', 'Mobile Legends'], ['freefire', 'Free Fire'], ['pubg', 'PUBG Mobile'], ['minecraft', 'Minecraft'], ['netflix', 'Netflix'], ['discord', 'Discord'], ['telegram', 'Telegram'], ['twitch', 'Twitch']];
 const iosName = (k) => (IOS_APPS.find((a) => a[0] === k) || [k, k])[1];
-const iosOff = (p) => p.off && (!p.offFrom || p.offFrom <= Date.now()) && (!p.offUntil || p.offUntil > Date.now());
-// Kunci set for a later time: not locked yet, the card says when it starts.
-const iosLockAt = (p) => (p.off && p.offFrom > Date.now() && (!p.offUntil || p.offUntil > p.offFrom) ? p.offFrom : 0);
+const iosOff = (p) => p.off && (!p.offUntil || p.offUntil > Date.now());
 const iosUrl = (t) => `${DNS_HOST}/p/${t}`;
 function newToken() { const a = crypto.getRandomValues(new Uint8Array(20)); return [...a].map((n) => 'abcdefghijklmnopqrstuvwxyz0123456789'[n % 36]).join(''); }
 const IPH = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B3FC4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>';
@@ -831,7 +829,7 @@ function iosState(p) {
   if (bonus) return ['BONUS', '#B45309', left(p.bonusUntil), 'baki bonus',
     `Hingga ${jam(p.bonusUntil)}, kemudian ikut peraturan semula. Laman tidak sesuai untuk kanak-kanak tetap disekat.`];
   return ['IKUT PERATURAN', '#15803D', 'Dilindungi', `${apps.length ? apps.length + ' app disekat' : 'Tiada app disekat'} · penapis web aktif`,
-    (iosLockAt(p) ? 'Akan dikunci pada ' + jam(iosLockAt(p)) + '. ' : '') + 'Internet dibenarkan, kecuali app yang disekat dan laman tidak sesuai untuk kanak-kanak.'];
+    'Internet dibenarkan, kecuali app yang disekat dan laman tidak sesuai untuk kanak-kanak.'];
 }
 // Kunci · Peraturan · Bonus, the same switch as Android and PC. id: the iPhone the buttons act on.
 function iosSegs(p) {
@@ -849,7 +847,6 @@ function iosCard(p) {
     : ['open', '✅', 'Ikut peraturan', 'BOLEH GUNA'];
   const next = off ? (p.offUntil ? 'Dibuka semula pada ' + jam(p.offUntil) : 'Dikunci sehingga dibuka oleh ibu bapa')
     : bonus ? 'Hingga ' + jam(p.bonusUntil) + ', kemudian ikut peraturan'
-    : iosLockAt(p) ? 'Akan dikunci pada ' + jam(iosLockAt(p))
     : 'Internet dibenarkan kecuali app yang disekat';
   const color = off ? '#1E1B4B' : bonus ? '#B45309' : '#4338CA';
   const btn = (mode, ic, txt, on) => `<button class="fl-btn${on ? ' on' : ''}" data-iosmode="${mode}" data-iosid="${p.id}">${ico(ic, on ? '#fff' : '#3730A3', 18)}${txt}</button>`;
@@ -859,7 +856,7 @@ function iosCard(p) {
     <div class="fl-dev"><button data-ios="${p.id}" class="fl-devrow">${ico('phone', '#334155', 30)}
       <div class="grow"><b>${esc(p.name || 'iPhone')} <small class="pcchip">iPhone</small></b><span style="color:${color}">${next}</span><small>Smart DNS · penapis web aktif</small></div>
       ${ico('chev', '#94A3B8', 20)}</button>
-      <div class="fl-btns">${off ? btn('unlock', 'unlock', 'Buka kunci', true) : btn('lock', 'lock', 'Kunci', false)}
+      <div class="fl-btns">${off ? btn('normal', 'unlock', 'Buka kunci', true) : btn('lock', 'lock', 'Kunci', false)}
         ${bonus ? btn('normal', 'check', 'Tamatkan bonus', true) : btn('bonus', 'time', 'Bonus', false)}</div></div></div>`;
 }
 // One iPhone's own page, laid out like an Android or PC device page.
@@ -1709,13 +1706,8 @@ function modalView() {
   if (m === 'iosytr' && ip) inner = `<h2>Mod Terhad YouTube · ${esc(ip.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${YTR_INFO}</p>${ytrBtns(ip.ytr || 0, 'data-iosytr')}`;
   if (m === 'iosqr' && ip) inner = `<h2>Profil · ${esc(ip.name)}</h2>${iosProfileBox(ip.id)}`;
   if (m === 'ioslock') inner = `<h2>Kunci ${esc(ip?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Internet iPhone ditutup. WhatsApp, panggilan dan perkhidmatan Apple masih boleh digunakan. Kunci dibuka secara automatik selepas tempoh yang dipilih, atau apabila anda tekan Ikut peraturan.</p>
-    <div class="field"><label for="lockat">1. Mula kunci pada jam (pilihan)</label><input id="lockat" type="time"><small>Biarkan kosong untuk kunci sekarang.</small></div>
-    <b style="font-size:15px">2. Tekan tempoh kunci untuk hantar:</b>
-    <div class="opts"><button data-iosnet="30">Kunci 30 minit</button><button data-iosnet="60">Kunci 1 jam</button><button data-iosnet="120">Kunci 2 jam</button><button data-iosnet="0">Kunci sehingga dibuka</button></div>`;
-  if (m === 'iosunlock' && ip) inner = `<h2>Buka kunci ${esc(ip.name)}</h2>
-    <button class="cta" data-iosunlock="now">Buka sekarang</button>
-    <div class="field"><label for="unlockat">Atau buka pada jam</label><input id="unlockat" type="time"><small>iPhone kekal dikunci dan dibuka sendiri pada jam ini (hari ini, atau esok jika jam itu sudah lepas).</small></div>
-    <button class="cta" style="background:#EEF2FF;color:#3730A3" data-iosunlock="at">Tetapkan jam buka kunci</button>`;
+    <div class="wheelbox">${wheel(IOS_LOCK, lockLabel)}<button class="cta" style="background:#1E1B4B" data-wset="data-iosnet" data-iosnet="${S.wv}">Kunci sekarang</button></div>
+    <button class="cta" style="background:#fff;color:#1E1B4B;border:1.5px solid #C7D2FE" data-iosnet="0">Kunci sehingga dibuka</button>`;
   if (m === 'iosbonus') inner = `<h2>Bonus · ${esc(ip?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Anak dibenarkan menggunakan internet sepenuhnya buat sementara: kunci dibuka dan app dalam senarai Sekat app (contohnya TikTok atau YouTube) boleh digunakan. Laman tidak sesuai untuk kanak-kanak tetap disekat. Selepas bonus tamat, peraturan biasa berjalan semula.</p>
     <div class="wheelbox">${wheel(IOS_BONUS)}<button class="cta" style="background:#D97706" data-wset="data-iosbonus" data-iosbonus="${S.wv}">Beri bonus</button></div>`;
   if (m === 'bonus1') inner = `<h2>Bonus · ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Peranti terus dibuka selama masa bonus, walaupun sedang dikunci, dalam waktu jadual atau had harian telah tamat. App Disekat kekal tertutup. Selepas bonus tamat, peraturan biasa berjalan semula.</p>
@@ -1921,25 +1913,16 @@ document.addEventListener('click', async (e) => {
     p.apps = apps; render(); return iosSave({ apps }, `✓ ${iosName(d.iosapp)} ${on ? 'disekat' : 'dibenarkan'} di ${p.name}`); }
   if (d.iosmode && d.iosid) S.ios = d.iosid;
   if (d.iosmode && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
-    if (d.iosmode !== 'normal') { S.modal = { lock: 'ioslock', unlock: 'iosunlock' }[d.iosmode] || 'iosbonus'; S.wv = 30; return render(); }
-    S.iosMode = null; p.off = false; p.offFrom = 0; p.offUntil = 0; p.bonusUntil = 0; render();
-    return iosSave({ off: false, offFrom: 0, offUntil: 0, bonusUntil: 0 }, `✓ ${p.name} kini ikut peraturan`); }
+    if (d.iosmode !== 'normal') { const lk = d.iosmode === 'lock'; S.modal = lk ? 'ioslock' : 'iosbonus'; S.wv = lk ? 60 : 30; return render(); }
+    S.iosMode = null; p.off = false; p.offUntil = 0; p.bonusUntil = 0; render();
+    return iosSave({ off: false, offUntil: 0, bonusUntil: 0 }, `✓ ${p.name} kini ikut peraturan`); }
   if (d.iosbonus && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
     const m = +d.iosbonus, until = Date.now() + m * 60000; S.iosMode = null; S.modal = null; p.off = false; p.offUntil = 0; p.bonusUntil = until; render();
     return iosSave({ off: false, offUntil: 0, bonusUntil: until }, `✓ Bonus ${m >= 60 ? m / 60 + ' jam' : m + ' minit'} untuk ${p.name}: app yang disekat dibuka hingga ${jam(until)}`); }
   if (d.iosnet && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return; S.iosMode = null; S.modal = null; p.bonusUntil = 0;
     if (d.iosnet === 'on') { p.off = false; p.offUntil = 0; render(); return iosSave({ off: false, offUntil: 0 }, `✓ Internet ${p.name} dihidupkan`); }
-    // Same as Android: an optional start time, then the length of the lock.
-    const from = lockFromInput() || 0, start = from || Date.now();
-    const m = +d.iosnet, until = m ? start + m * 60000 : 0; p.off = true; p.offFrom = from; p.offUntil = until; render();
-    return iosSave({ off: true, offFrom: from, offUntil: until, bonusUntil: 0 },
-      `✓ ${p.name} ${from ? 'akan dikunci pada ' + jam(from) : 'dikunci'}${m ? ' hingga ' + jam(until) : ' sehingga dibuka'}`); }
-  if (d.iosunlock && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return;
-    if (d.iosunlock === 'now') { S.modal = null; p.off = false; p.offFrom = 0; p.offUntil = 0; render(); return iosSave({ off: false, offFrom: 0, offUntil: 0 }, `✓ ${p.name} dibuka`); }
-    const v = document.getElementById('unlockat')?.value; if (!v) return toast('Pilih jam buka kunci dahulu');
-    const [h, mi] = v.split(':').map(Number), t = new Date(); t.setHours(h, mi, 0, 0); if (t.getTime() <= Date.now()) t.setDate(t.getDate() + 1);
-    S.modal = null; p.offUntil = t.getTime(); render();
-    return iosSave({ offUntil: t.getTime() }, `✓ ${p.name} dibuka sendiri pada ${jam(t.getTime())}`); }
+    const m = +d.iosnet, until = m ? Date.now() + m * 60000 : 0; p.off = true; p.offUntil = until; render();
+    return iosSave({ off: true, offUntil: until, bonusUntil: 0 }, `✓ ${p.name} dikunci${m ? ' hingga ' + jam(until) : ' sehingga dibuka'}`); }
   if (d.iosdel && S.ios) { if (d.iosdel === 'ask') { S.iosDelAsk = true; return render(); }
     const t = S.ios; S.modal = null; S.ios = null; S.tab = 'home'; render();
     try { await deleteDoc(doc(db, 'idns', t)); toast('✓ iPhone dibuang. Buang juga profil di iPhone itu (Settings › General › VPN & Device Management).'); } catch (e) { toast(errMsg(e)); }
