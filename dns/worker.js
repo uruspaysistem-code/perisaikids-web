@@ -96,7 +96,8 @@ async function doh(req, url, token, ctx) {
   console.log('Q ' + host);
   const now = Date.now();
   const allow = Array.isArray(p.allow) ? p.allow : [];
-  const off = p.off && (!p.offUntil || p.offUntil > now);
+  // Kunci, optionally from a set time (offFrom) until offUntil.
+  const off = p.off && (!p.offFrom || p.offFrom <= now) && (!p.offUntil || p.offUntil > now);
   // Bonus from the dashboard: apps the parent blocked open until then (sites unsuitable for children stay filtered).
   const bonus = p.bonusUntil > now;
   if (!p.gone && !bonus && !under(host, allow)) {
