@@ -391,6 +391,7 @@ const IC = {
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   phone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
   pc: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  tv: '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4"/>',
   hour: '<path d="M6 2h12M6 22h12M7 2c0 6 10 6 10 10S7 16 7 22M17 2c0 6-10 6-10 10s10 4 10 10"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   apps: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
@@ -818,6 +819,10 @@ const IOS_APPS = [['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['instagram', 'I
 const iosName = (k) => (IOS_APPS.find((a) => a[0] === k) || [k, k])[1];
 const iosOff = (p) => p.off && (!p.offUntil || p.offUntil > Date.now());
 const iosUrl = (t) => `${DNS_HOST}/p/${t}`;
+// Android TV (PerisaiKids TV app) uses the same Smart DNS rules as an iPhone: idns/<token> with kind 'tv'.
+const isTv = (p) => p?.kind === 'tv';
+const devWord = (p) => (isTv(p) ? 'TV' : 'iPhone');
+const tvCode = (t) => String(t).match(/.{1,4}/g).join('-');
 function newToken() { const a = crypto.getRandomValues(new Uint8Array(20)); return [...a].map((n) => 'abcdefghijklmnopqrstuvwxyz0123456789'[n % 36]).join(''); }
 const IPH = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B3FC4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>';
 // The iPhone's state, worded like the other devices: [chip, colour, big text, line under it, what happens next].
@@ -825,7 +830,7 @@ function iosState(p) {
   const off = iosOff(p), bonus = !off && iosBonus(p), apps = p.apps || [], now = Date.now();
   const left = (u) => fmt(Math.max(1, Math.ceil((u - now) / 60000)));
   if (off) return ['DIKUNCI', '#1E1B4B', p.offUntil ? left(p.offUntil) : 'Dikunci', p.offUntil ? 'baki kunci' : 'sehingga dibuka oleh ibu bapa',
-    `Internet ditutup${p.offUntil ? ' hingga ' + jam(p.offUntil) : ''}. WhatsApp, panggilan dan perkhidmatan Apple masih boleh digunakan.`];
+    `Internet ditutup${p.offUntil ? ' hingga ' + jam(p.offUntil) : ''}. ` + (isTv(p) ? 'App di TV tidak dapat memuatkan kandungan.' : 'WhatsApp, panggilan dan perkhidmatan Apple masih boleh digunakan.')];
   if (bonus) return ['BONUS', '#B45309', left(p.bonusUntil), 'baki bonus',
     `Hingga ${jam(p.bonusUntil)}, kemudian ikut peraturan semula. Laman tidak sesuai untuk kanak-kanak tetap disekat.`];
   return ['IKUT PERATURAN', '#15803D', 'Dilindungi', `${apps.length ? apps.length + ' app disekat' : 'Tiada app disekat'} · penapis web aktif`,
@@ -853,8 +858,8 @@ function iosCard(p) {
   return `<div class="fl-card s-${k}"><div class="fl-st s-${k}"><span>${icon}</span><b>${esc(label)}</b><em>${word}</em></div>
     <button class="fl-use" data-ios="${p.id}"><div class="grow"><b>${apps.length}</b><span>App disekat</span></div>
       <div class="fl-apps">${apps.slice(0, 3).map((a) => `<i title="${esc(iosName(a))}">${esc(iosName(a)[0])}</i>`).join('')}</div></button>
-    <div class="fl-dev"><button data-ios="${p.id}" class="fl-devrow">${ico('phone', '#334155', 30)}
-      <div class="grow"><b>${esc(p.name || 'iPhone')} <small class="pcchip">iPhone</small></b><span style="color:${color}">${next}</span><small>Smart DNS · penapis web aktif</small></div>
+    <div class="fl-dev"><button data-ios="${p.id}" class="fl-devrow">${ico(isTv(p) ? 'tv' : 'phone', '#334155', 30)}
+      <div class="grow"><b>${esc(p.name || devWord(p))} <small class="pcchip">${devWord(p)}</small></b><span style="color:${color}">${next}</span><small>Smart DNS · penapis web aktif</small></div>
       ${ico('chev', '#94A3B8', 20)}</button>
       <div class="fl-btns">${off ? btn('normal', 'unlock', 'Buka kunci', true) : btn('lock', 'lock', 'Kunci', false)}
         ${bonus ? btn('normal', 'check', 'Tamatkan bonus', true) : btn('bonus', 'time', 'Bonus', false)}</div></div></div>`;
@@ -866,8 +871,8 @@ function iosPage() {
   const [chip, cc, big, sub, next] = iosState(p), apps = p.apps || [];
   const row = (attr, icon, title, s, color) => `<button class="li" ${attr}><span class="fl-ic">${ico(icon, color || '#4338CA', 20)}</span><span class="t"><b>${title}</b><span>${s}</span></span>${ico('chev', '#94A3B8', 18)}</button>`;
   return `<div class="v2bar"><button class="back" aria-label="Kembali" data-tab="home">${back}</button>
-      <span class="fl-ic" style="background:#EDE7FF">${IPH}</span>
-      <div class="grow"><h1>${esc(p.name || 'iPhone')}</h1><small>iPhone · Smart DNS · profil dipasang</small></div></div>
+      <span class="fl-ic" style="background:#EDE7FF">${isTv(p) ? ico('tv', '#5B3FC4', 20) : IPH}</span>
+      <div class="grow"><h1>${esc(p.name || devWord(p))}</h1><small>${isTv(p) ? 'Android TV · app PerisaiKids TV' : 'iPhone · Smart DNS · profil dipasang'}</small></div></div>
   <div class="body">
     <div class="pk-lbl">STATUS &amp; MOD</div>
     <div class="card pk-time" style="gap:6px">
@@ -881,11 +886,12 @@ function iosPage() {
       ${row('data-modal="iosapps"', 'ban', 'Sekat app', apps.length ? esc(apps.map(iosName).join(', ')) : 'Tiada app disekat · tekan untuk pilih', '#B91C1C')}
       ${row('data-modal="iosytr"', 'web', 'Mod Terhad YouTube', YTR_NAME[p.ytr || 0] + (p.ytr ? ' · video tidak sesuai disembunyikan' : ' · tekan untuk hidupkan'), p.ytr ? '#15803D' : '#64748B')}
       <div class="li"><span class="fl-ic">${ico('web', '#15803D', 20)}</span><span class="t"><b>Penapis web</b><span>ON · laman tidak sesuai untuk kanak-kanak disekat</span></span></div>
-      ${row('data-modal="iosqr"', 'set', 'Profil iPhone', 'Dipasang · QR untuk pasang semula', '#64748B')}
+      ${isTv(p) ? `<div class="li"><span class="fl-ic">${ico('tv', '#64748B', 20)}</span><span class="t"><b>Kod TV</b><span>${tvCode(p.id)} · dipaparkan dalam app PerisaiKids TV</span></span></div>`
+        : row('data-modal="iosqr"', 'set', 'Profil iPhone', 'Dipasang · QR untuk pasang semula', '#64748B')}
     </div>
-    <div class="info" style="font-size:13px;line-height:1.5">Pada iPhone, PerisaiKids mengawal <b>penggunaan internet</b>. Had masa skrin, jadual dan kata kunci disekat hanya tersedia pada Android dan PC.</div>
+    <div class="info" style="font-size:13px;line-height:1.5">Pada ${devWord(p)}, PerisaiKids mengawal <b>penggunaan internet</b>. Had masa skrin, jadual dan kata kunci disekat hanya tersedia pada Android dan PC.</div>
     <div class="list">
-      <button class="li" data-iosdel="${S.iosDelAsk ? 'yes' : 'ask'}">${ico('ban', '#B91C1C')}<span class="t"><b style="color:#991B1B">${S.iosDelAsk ? 'Tekan sekali lagi untuk buang' : 'Buang iPhone dari dashboard'}</b><span>Buang juga profil di iPhone itu selepas ini</span></span></button>
+      <button class="li" data-iosdel="${S.iosDelAsk ? 'yes' : 'ask'}">${ico('ban', '#B91C1C')}<span class="t"><b style="color:#991B1B">${S.iosDelAsk ? 'Tekan sekali lagi untuk buang' : 'Buang ' + devWord(p) + ' dari dashboard'}</b><span>${isTv(p) ? 'Buang juga app PerisaiKids TV di TV itu selepas ini' : 'Buang juga profil di iPhone itu selepas ini'}</span></span></button>
     </div>
   </div>`;
 }
@@ -1129,7 +1135,7 @@ function home() {
       ${opt('all', String(all.length + iph.length), 'Semua anak', (all.length + iph.length) + ' peranti', !cur)}
       ${iph.length ? '<span class="pk-grp">ANDROID &amp; PC</span>' : ''}
       ${all.map((d) => opt(d.id, esc((d.name || '?')[0].toUpperCase()), esc(d.name) + bat(d), esc(pickSub(d)), cur === d)).join('')}
-      ${iph.length ? `<span class="pk-grp">IPHONE</span>${iph.map((p) => `<button class="pk-opt" data-ios="${p.id}"><span class="av">${esc((p.name || '?')[0].toUpperCase())}</span><span class="grow"><b>${esc(p.name || 'iPhone')}</b><small>${esc(iosOff(p) ? 'Dikunci' : iosBonus(p) ? 'Bonus hingga ' + jam(p.bonusUntil) : 'Ikut peraturan')}</small></span>${ico('chev', '#8B84A8', 18)}</button>`).join('')}` : ''}</div>` : ''}
+      ${[['IPHONE', iph.filter((p) => !isTv(p))], ['TV', iph.filter(isTv)]].map(([g, list]) => list.length ? `<span class="pk-grp">${g}</span>${list.map((p) => `<button class="pk-opt" data-ios="${p.id}"><span class="av">${esc((p.name || '?')[0].toUpperCase())}</span><span class="grow"><b>${esc(p.name || devWord(p))}</b><small>${esc(iosOff(p) ? 'Dikunci' : iosBonus(p) ? 'Bonus hingga ' + jam(p.bonusUntil) : 'Ikut peraturan')}</small></span>${ico('chev', '#8B84A8', 18)}</button>`).join('')}` : '').join('')}</div>` : ''}
     ${ds.length ? `<div class="stats"><div><b>${ok}</b><span>Dilindungi</span></div><div><b>${warn}</b><span>Perlu perhatian</span></div><div><b>${fmt(cur ? total : Math.round(total / Math.max(1, ds.filter((x) => x.status).length)))}</b><span>${cur ? 'Masa skrin hari ini' : 'Purata masa skrin setiap peranti'}</span></div></div>` : ''}
   </div>
     <div class="body pk-body">
@@ -1149,7 +1155,8 @@ function home() {
     ${cur ? `<button class="add" data-pick="all">Lihat semua anak (${all.length} peranti)</button>` : `${(S.iphones || []).map(iosCard).join('')}
     <button class="add" data-modal="invite">+ Tambah peranti Android</button>
     <button class="add" data-modal="pc">+ Tambah PC Windows</button>
-    <button class="add" data-modal="iphone">+ Tambah iPhone / iPad</button>`}
+    <button class="add" data-modal="iphone">+ Tambah iPhone / iPad</button>
+    <button class="add" data-modal="tvadd">+ Tambah Android TV</button>`}
     <div style="height:70px"></div>
   </div>
   ${!cur && ds.length > 1 ? `<button class="fab" data-modal="all">${ico('bolt', '#FBBF24', 20)}Semua peranti</button>` : ''}`;
@@ -1566,6 +1573,18 @@ function modalView() {
     <form id="iosform" style="display:flex;flex-direction:column;gap:10px"><input id="iosname" placeholder="Nama, contoh: iPhone Aisyah" maxlength="40" autocomplete="off" required>
     <button class="cta" type="submit">Seterusnya</button></form>`;
   if (m === 'ios') inner = iosView();
+  // Android TV: the TV app shows a code (its Smart DNS token); typing it here adds the TV.
+  if (m === 'tvadd') inner = `<h2>Tambah Android TV</h2>
+    <p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Kawal internet TV anak dari dashboard ini: kunci internet TV, beri bonus, sekat app seperti YouTube dan Netflix, dan tapis laman tidak sesuai untuk kanak-kanak.</p>
+    <ol style="margin:0;padding-left:20px;color:#334155;font-size:14px;line-height:1.7">
+      <li>Di TV, pasang app <b>Downloader</b> dari Play Store TV.</li>
+      <li>Buka Downloader dan taip <b>perisaikids.ktlabs.my/tv.apk</b>, kemudian pasang <b>PerisaiKids TV</b>.</li>
+      <li>Buka PerisaiKids TV. Masukkan <b>kod TV</b> yang dipaparkan ke dalam ruangan di bawah.</li>
+      <li>Di TV, tekan <b>Hidupkan perlindungan</b>, kemudian <b>OK</b>.</li></ol>
+    <form id="tvform" style="display:flex;flex-direction:column;gap:12px">
+      <div class="field"><label for="tvcode">Kod TV</label><input id="tvcode" placeholder="contoh: abcd-efgh-jkmn" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>
+      <div class="field"><label for="tvname">Nama TV</label><input id="tvname" placeholder="Contoh: TV ruang tamu" maxlength="40" autocomplete="off" required></div>
+      <button class="cta" type="submit">Tambah TV</button></form>`;
   if (m === 'pc') inner = `<h2>Pasang di PC Windows</h2>
     <p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Kawal PC Windows 10/11 anak dari dashboard ini: kunci PC, sekat Chrome dan program lain, jadual waktu tidur, had masa dan penapis laman dewasa.</p>
     <ol style="margin:0;padding-left:20px;color:#334155;font-size:14px;line-height:1.7">
@@ -1705,7 +1724,7 @@ function modalView() {
     <button class="cta" data-close>Siap</button>`; }
   if (m === 'iosytr' && ip) inner = `<h2>Mod Terhad YouTube · ${esc(ip.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${YTR_INFO}</p>${ytrBtns(ip.ytr || 0, 'data-iosytr')}`;
   if (m === 'iosqr' && ip) inner = `<h2>Profil · ${esc(ip.name)}</h2>${iosProfileBox(ip.id)}`;
-  if (m === 'ioslock') inner = `<h2>Kunci ${esc(ip?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Internet iPhone ditutup. WhatsApp, panggilan dan perkhidmatan Apple masih boleh digunakan. Kunci dibuka secara automatik selepas tempoh yang dipilih, atau apabila anda tekan Ikut peraturan.</p>
+  if (m === 'ioslock') inner = `<h2>Kunci ${esc(ip?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Internet ${devWord(ip)} ditutup. ${isTv(ip) ? 'App di TV tidak dapat memuatkan kandungan.' : 'WhatsApp, panggilan dan perkhidmatan Apple masih boleh digunakan.'} Kunci dibuka secara automatik selepas tempoh yang dipilih, atau apabila anda tekan Ikut peraturan.</p>
     <div class="wheelbox">${wheel(IOS_LOCK, lockLabel)}<button class="cta" style="background:#1E1B4B" data-wset="data-iosnet" data-iosnet="${S.wv}">Kunci sekarang</button></div>
     <button class="cta" style="background:#fff;color:#1E1B4B;border:1.5px solid #C7D2FE" data-iosnet="0">Kunci sehingga dibuka</button>`;
   if (m === 'iosbonus') inner = `<h2>Bonus · ${esc(ip?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Anak dibenarkan menggunakan internet sepenuhnya buat sementara: kunci dibuka dan app dalam senarai Sekat app (contohnya TikTok atau YouTube) boleh digunakan. Laman tidak sesuai untuk kanak-kanak tetap disekat. Selepas bonus tamat, peraturan biasa berjalan semula.</p>
@@ -1822,6 +1841,18 @@ document.addEventListener('submit', async (e) => {
       await setDoc(doc(db, 'idns', t), { fid: S.user.uid, name, apps: [], off: false, offUntil: 0, allow: S.family?.webAllow || [], at: Date.now() });
       S.iosNew = { id: t, name }; render(); return;
     }
+    if (id === 'tvform') {
+      const t = $('#tvcode').value.toLowerCase().replace(/[^a-z0-9]/g, ''), name = $('#tvname').value.trim() || 'TV';
+      if (!/^[a-z0-9]{12}$/.test(t)) return toast('Kod TV mesti 12 huruf dan nombor, seperti yang dipaparkan di TV');
+      if ((S.iphones || []).some((x) => x.id === t)) return toast('TV ini sudah ada di dashboard');
+      try {
+        // Created like an iPhone, then marked as a TV (the update rule accepts extra fields).
+        await setDoc(doc(db, 'idns', t), { fid: S.user.uid, name, apps: [], off: false, offUntil: 0, allow: S.family?.webAllow || [], at: Date.now() });
+        await updateDoc(doc(db, 'idns', t), { kind: 'tv' });
+      } catch (e) { return toast(String(e?.code).includes('permission') ? 'Kod TV ini tidak boleh digunakan. Semak semula kod di TV.' : errMsg(e)); }
+      S.modal = null; S.ios = t; S.tab = 'ios'; render();
+      return toast(`✓ ${name} ditambah. Dalam 1 minit, TV akan tunjuk "Disambung ke dashboard".`);
+    }
     if (id === 'pinform') {
       const v = $('#np').value.trim();
       if (!/^\d{4,6}$/.test(v)) return toast('PIN mesti 4 hingga 6 nombor');
@@ -1924,8 +1955,8 @@ document.addEventListener('click', async (e) => {
     const m = +d.iosnet, until = m ? Date.now() + m * 60000 : 0; p.off = true; p.offUntil = until; render();
     return iosSave({ off: true, offUntil: until, bonusUntil: 0 }, `✓ ${p.name} dikunci${m ? ' hingga ' + jam(until) : ' sehingga dibuka'}`); }
   if (d.iosdel && S.ios) { if (d.iosdel === 'ask') { S.iosDelAsk = true; return render(); }
-    const t = S.ios; S.modal = null; S.ios = null; S.tab = 'home'; render();
-    try { await deleteDoc(doc(db, 'idns', t)); toast('✓ iPhone dibuang. Buang juga profil di iPhone itu (Settings › General › VPN & Device Management).'); } catch (e) { toast(errMsg(e)); }
+    const t = S.ios, tv = isTv((S.iphones || []).find((x) => x.id === t)); S.modal = null; S.ios = null; S.tab = 'home'; render();
+    try { await deleteDoc(doc(db, 'idns', t)); toast(tv ? '✓ TV dibuang. Buang juga app PerisaiKids TV di TV itu.' : '✓ iPhone dibuang. Buang juga profil di iPhone itu (Settings › General › VPN & Device Management).'); } catch (e) { toast(errMsg(e)); }
     return; }
   // Child picker on the home page: show all children or just one.
   if (d.iosytr != null && S.ios) { const p = S.iphones.find((x) => x.id === S.ios); if (!p) return; const v = +d.iosytr;
