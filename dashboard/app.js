@@ -1728,6 +1728,12 @@ function modalView() {
       ${mode('data-cmdall="normal"', 'set', '#fff', '#4F46E5', 'Ikut peraturan', 'had &amp; jadual')}
       ${mode('data-modal="extraall"', 'time', '#fff', '#D97706', 'Bonus', 'buka sekarang')}
     </div>
+    ${(() => {
+      // Buka kunci for the selected devices that are locked (Kunci or Kunci penuh), like one device's Buka kunci.
+      const locked = sel.filter((x) => devState(x).locked);
+      return locked.length ? `<button class="cta" style="background:#1E1B4B" data-cmdall="unlock"${off}>${ico('unlock', '#fff', 20)} Buka kunci · ${locked.length} peranti dikunci</button>
+        <span style="font-size:12.5px;color:#64748B;margin-top:-6px">${esc(locked.map((x) => x.name).join(', '))}</span>` : '';
+    })()}
     <b class="am-h">Tetapan</b>
     <div class="list" style="border:1px solid #EEF0F6">
       ${row('data-sched="all"', 'cal', 'Jadual', 'Waktu tidur, sekolah, belajar')}
