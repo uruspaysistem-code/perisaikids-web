@@ -1243,7 +1243,7 @@ function kid() {
       <div class="av" style="width:40px;height:40px;border-radius:20px;background:${AVC[i % AVC.length]}">${esc((d.name || '?')[0].toUpperCase())}</div>
       <div class="grow"><h1>${esc(d.name)}</h1><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}${st.appVersion ? ' · v' + esc(st.appVersion) : ''}</small></div>${pill(d)}</div>
   <div class="body">
-    ${st.hard ? `<div class="banner" style="background:#FEE2E2;color:#991B1B">🔒 <b>Dikunci penuh.</b> Skrin, semua app dan internet ditutup. Buka dengan butang <b>Buka kunci</b>, atau dengan PIN di peranti.</div>` : ''}
+    ${st.hard ? `<div class="banner" style="background:#FEE2E2;color:#991B1B">🔒 <b>Dikunci penuh.</b> Skrin, semua app dan internet ditutup. Hanya dibuka dengan butang <b>Buka kunci</b> di dashboard${st.hardUntil > Date.now() ? ', atau secara automatik pada ' + jam(st.hardUntil) : ''}.</div>` : ''}
     ${askBox(d)}
     ${banners.map((b) => `<div class="banner" style="background:${b[0]};color:${b[1]}">${b[2]}</div>`).join('')}
     <div class="pk-lbl">STATUS &amp; MOD</div>
@@ -1771,7 +1771,7 @@ function modalView() {
   const kinds = (show) => show ? `<div class="pk-segs" role="radiogroup" aria-label="Jenis kunci">
       <button class="pk-seg k${full ? '' : ' on'}" role="radio" aria-checked="${!full}" data-lockkind="biasa">${ico('lock', full ? '#1E1B4B' : '#fff', 18)}Kunci biasa</button>
       <button class="pk-seg k${full ? ' on' : ''}" role="radio" aria-checked="${full}" data-lockkind="penuh">${ico('ban', full ? '#fff' : '#1E1B4B', 18)}Kunci penuh</button></div>` : '';
-  const fullTxt = 'Skrin gelap. Semua app (termasuk app Dibenarkan) dan internet ditutup. Panggilan dan SMS masih boleh. Hanya dibuka oleh penjaga (butang Buka kunci atau PIN di peranti); Bonus tidak membukanya.';
+  const fullTxt = 'Skrin gelap. Semua app (termasuk app Dibenarkan) dan internet ditutup. Panggilan dan SMS masih boleh. Hanya dibuka oleh penjaga melalui dashboard (butang Buka kunci), atau secara automatik selepas tempoh yang dipilih. PIN di peranti dan Bonus tidak membukanya.';
   if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2>${kinds(!isPC(d))}<p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${full && !isPC(d) ? fullTxt : lockTxt}</p>`
     + (full && !isPC(d) ? lockAtFor(true) + lockOpts('data-hard', ` data-id="${d?.id}"`) : lockAt + lockOpts('data-lock'));
   const selNames = selected().map((x) => esc(x.name)).join(', ');
