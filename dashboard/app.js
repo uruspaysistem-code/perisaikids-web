@@ -416,11 +416,15 @@ function leftText(st) {
   return used >= lim ? 'Masa habis hari ini' : 'Baki ' + fmt(lim - used);
 }
 function usageCard(d, big) {
-  const st = d.status || {};
+  const st = devState(d).st;
   const top = (st.topApps || []).slice(0, 3);
   const tag = big ? 'div' : 'button';
+  // A daily limit is on: show time counted against it out of today's limit (that is what decides the lock).
+  const lim = !oldCount(st) ? st.limitMin || 0 : 0;
+  const main = lim ? `${fmt(Math.min(st.usedMin || 0, lim))}<small style="font-size:.55em;font-weight:700;opacity:.55"> / ${fmt(lim)}</small>` : (oldCount(st) ? '±' : '') + fmt(usedOf(st));
+  const label = lim ? `Had harian hari ini · masa skrin ${fmt(usedOf(st))}` : 'Masa skrin hari ini' + (oldCount(st) ? ' (anggaran)' : '');
   return `<${tag} class="fl-use"${big ? '' : ` data-kid="${d.id}"`}>
-    <div class="grow"><b>${oldCount(st) ? '±' : ''}${fmt(usedOf(st))}</b><span>Masa skrin hari ini${oldCount(st) ? ' (anggaran)' : ''}</span>${oldCount(st) && big ? '<small style="display:block;margin-top:6px;font-size:12px;color:#B45309;line-height:1.4">Peranti ini masih versi lama: had masa skrin hanya berfungsi selepas dikemas kini ke v1.0.63 dari Play Store.</small>' : ''}</div>
+    <div class="grow"><b>${main}</b><span>${label}</span>${oldCount(st) && big ? '<small style="display:block;margin-top:6px;font-size:12px;color:#B45309;line-height:1.4">Peranti ini masih versi lama: had masa skrin hanya berfungsi selepas dikemas kini ke v1.0.63 dari Play Store.</small>' : ''}</div>
     <div class="fl-apps">${top.map((a) => `<i${a.p ? ` data-icp="${esc(a.p)}"` : ''} title="${esc(a.label)}">${esc((a.label || '?')[0].toUpperCase())}</i>`).join('')}</div></${tag}>`;
 }
 // Phone page: everything about time in one box (used / limit, bar, top apps, ± Masa, Tukar had).
