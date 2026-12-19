@@ -471,10 +471,10 @@ function nowLine(d, big) {
 function nextText(d) {
   const { st, locked } = devState(d);
   const lim = st.limitMin || 0, used = usedOf(st), now = Date.now();
-  if (locked) return st.lockedUntil && st.lockedUntil < 4e12 ? 'Dibuka semula pada ' + jam(st.lockedUntil) : 'Dikunci sehingga dibuka oleh ibu bapa';
+  if (locked) return st.lockedUntil && st.lockedUntil < 4e12 ? 'Dibuka semula pada ' + jam(st.lockedUntil) : 'Dikunci sehingga dibuka oleh penjaga';
   if (st.lockFrom) return 'Akan dikunci pada ' + jam(st.lockFrom);
   if (st.paused) {
-    if (!st.pausedUntil || st.pausedUntil >= 4e12) return 'Sehingga ibu bapa tekan Ikut peraturan';
+    if (!st.pausedUntil || st.pausedUntil >= 4e12) return 'Sehingga penjaga tekan Ikut peraturan';
     const end = st.pausedUntil;
     const after = (st.locked && (!st.lockedUntil || st.lockedUntil > end)) || (lim && !oldCount(st) && used >= lim) ? 'dikunci semula'
       : activeSched(st) ? 'ikut jadual'
@@ -590,7 +590,7 @@ function installSteps() {
 // ---------------------------------------------------------------- auth views
 function authView() {
   const m = S.authMode;
-  const title = m === 'register' ? 'Daftar akaun ibu bapa' : m === 'reset' ? 'Lupa kata laluan' : 'Log masuk';
+  const title = m === 'register' ? 'Daftar akaun penjaga' : m === 'reset' ? 'Lupa kata laluan' : 'Log masuk';
   return `<div class="authwrap">
     <a href="/" style="align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:12px;background:#EEF2FF;color:#3730A3;font-weight:700;font-size:14px;text-decoration:none">← Kembali ke laman utama</a>
     <div class="logo"><i>${shield}</i><span>Perisai<em>Kids</em></span></div>
@@ -869,7 +869,7 @@ const IPH = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke=
 function iosState(p) {
   const off = iosOff(p), bonus = !off && iosBonus(p), apps = p.apps || [], now = Date.now();
   const left = (u) => fmt(Math.max(1, Math.ceil((u - now) / 60000)));
-  if (off) return ['DIKUNCI', '#1E1B4B', p.offUntil ? left(p.offUntil) : 'Dikunci', p.offUntil ? 'baki kunci' : 'sehingga dibuka oleh ibu bapa',
+  if (off) return ['DIKUNCI', '#1E1B4B', p.offUntil ? left(p.offUntil) : 'Dikunci', p.offUntil ? 'baki kunci' : 'sehingga dibuka oleh penjaga',
     `Internet ditutup${p.offUntil ? ' hingga ' + jam(p.offUntil) : ''}. ` + (isTv(p) ? 'App di TV tidak dapat memuatkan kandungan.' : 'WhatsApp, panggilan dan perkhidmatan Apple masih boleh digunakan.')];
   if (bonus) return ['BONUS', '#B45309', left(p.bonusUntil), 'baki bonus',
     `Hingga ${jam(p.bonusUntil)}, kemudian ikut peraturan semula. Laman tidak sesuai untuk kanak-kanak tetap disekat.`];
@@ -890,7 +890,7 @@ function iosCard(p) {
   const [k, icon, label, word] = off ? ['closed', '🔒', 'Dikunci' + (p.offUntil ? ' · hingga ' + jam(p.offUntil) : ''), 'TERTUTUP']
     : bonus ? ['free', '⌛', 'Bonus · baki ' + left(p.bonusUntil), 'BOLEH GUNA']
     : ['open', '✅', 'Ikut peraturan', 'BOLEH GUNA'];
-  const next = off ? (p.offUntil ? 'Dibuka semula pada ' + jam(p.offUntil) : 'Dikunci sehingga dibuka oleh ibu bapa')
+  const next = off ? (p.offUntil ? 'Dibuka semula pada ' + jam(p.offUntil) : 'Dikunci sehingga dibuka oleh penjaga')
     : bonus ? 'Hingga ' + jam(p.bonusUntil) + ', kemudian ikut peraturan'
     : 'Internet dibenarkan kecuali app yang disekat';
   const color = off ? '#1E1B4B' : bonus ? '#B45309' : '#4338CA';
@@ -1169,11 +1169,11 @@ function home() {
     <div class="pk-top">
       ${all.length ? `<button class="pk-pick" data-pickopen aria-expanded="${S.pickOpen ? 'true' : 'false'}" aria-label="Pilih anak">
         <span class="av">${esc(((cur ? cur.name : 'Semua') || '?')[0].toUpperCase())}</span>
-        <span class="grow"><b>${cur ? esc(cur.name) + bat(cur) : 'Semua anak'}</b><small>${cur ? esc(pickSub(cur)) : (all.length + iph.length) + ' peranti · tekan untuk pilih anak'}</small></span>
+        <span class="grow"><b>${cur ? esc(cur.name) + bat(cur) : 'Semua peranti'}</b><small>${cur ? esc(pickSub(cur)) : (all.length + iph.length) + ' peranti · tekan untuk pilih anak'}</small></span>
         ${ico('down', '#FFFFFF', 20)}</button>` : '<div class="grow"><h1>Keluarga anda</h1></div>'}
       <button class="iconbtn" aria-label="Aktiviti" data-tab="act">${ico('bell', '#4C3A99', 20)}</button></div>
     ${S.pickOpen && all.length ? `<div class="pk-list" role="listbox" aria-label="Pilih anak">
-      ${opt('all', String(all.length + iph.length), 'Semua anak', (all.length + iph.length) + ' peranti', !cur)}
+      ${opt('all', String(all.length + iph.length), 'Semua peranti', (all.length + iph.length) + ' peranti', !cur)}
       ${iph.length ? '<span class="pk-grp">ANDROID &amp; PC</span>' : ''}
       ${all.map((d) => opt(d.id, esc((d.name || '?')[0].toUpperCase()), esc(d.name) + bat(d), esc(pickSub(d)), cur === d)).join('')}
       ${[['IPHONE', iph.filter((p) => !isTv(p))], ['TV', iph.filter(isTv)]].map(([g, list]) => list.length ? `<span class="pk-grp">${g}</span>${list.map((p) => `<button class="pk-opt" data-ios="${p.id}"><span class="av">${esc((p.name || '?')[0].toUpperCase())}</span><span class="grow"><b>${esc(p.name || devWord(p))}</b><small>${esc(iosOff(p) ? 'Dikunci' : iosBonus(p) ? 'Bonus hingga ' + jam(p.bonusUntil) : 'Ikut peraturan')}</small></span>${ico('chev', '#8B84A8', 18)}</button>`).join('')}` : '').join('')}</div>` : ''}
@@ -1627,14 +1627,14 @@ function modalView() {
   if (m === 'pc') inner = `<h2>Pasang di PC Windows</h2>
     <p style="margin:0;color:#475569;font-size:14px;line-height:1.55">Kawal PC Windows 10/11 anak dari dashboard ini: kunci PC, sekat Chrome dan program lain, jadual waktu tidur, had masa dan penapis laman dewasa.</p>
     <ol style="margin:0;padding-left:20px;color:#334155;font-size:14px;line-height:1.7">
-      <li>Di PC anak, log masuk dengan <b>akaun Windows ibu bapa (Administrator)</b>.</li>
+      <li>Di PC anak, log masuk dengan <b>akaun Windows penjaga (Administrator)</b>.</li>
       <li>Muat turun dan buka fail pemasang di bawah. Jika Windows tunjuk "Windows protected your PC", tekan <b>More info › Run anyway</b>.</li>
       <li>Selepas siap, PC paparkan <b>kod 6 digit</b>. Tekan <b>Sambung dengan kod</b> di sini dan masukkan kod itu.</li>
       <li>Pastikan anak guna <b>akaun Windows biasa (bukan Administrator)</b>, supaya PerisaiKids tidak boleh ditutup atau dibuang.</li>
     </ol>
     <a href="${PC_URL}" download style="display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;font-weight:700;font-size:16px;text-decoration:none;background:linear-gradient(100deg,#4F46E5,#7C6CF0);color:#fff">Muat turun pemasang PC (2 MB)</a>
     <button class="cta" style="background:#EEF2FF;color:#3730A3" data-modal="pair">Sambung dengan kod</button>
-    <div class="info" style="font-size:13px">Jadual <b>Waktu tidur (10 malam – 6 pagi)</b> ON secara automatik: PC dikunci pada waktu itu. Ubah di halaman PC › Jadual. Ibu bapa boleh buka PC dengan PIN keluarga untuk 30 minit.</div>`;
+    <div class="info" style="font-size:13px">Jadual <b>Waktu tidur (10 malam – 6 pagi)</b> ON secara automatik: PC dikunci pada waktu itu. Ubah di halaman PC › Jadual. Penjaga boleh buka PC dengan PIN keluarga untuk 30 minit.</div>`;
   if (m === 'rot') {
     const cur = S.rotPick || rotCfg()?.every || 45;
     inner = `<h2>PIN bertukar setiap…</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Pilih kekerapan PIN keluarga bertukar sendiri.</p>
@@ -1659,7 +1659,7 @@ function modalView() {
     <div style="font-weight:700;color:#1E1B4B;font-size:15px">Peranti anak ada dengan anda</div>
     <ol style="margin:0;padding-left:20px;color:#475569;font-size:14px;line-height:1.6">
       <li>Di peranti anak, pasang PerisaiKids: <b>perisaikids.ktlabs.my/pasang</b></li>
-      <li>Buka app dan ikut langkah. Di skrin <b>Log masuk akaun ibu bapa</b>, masukkan <b>emel</b> dan <b>kata laluan</b> akaun ini${S.user?.email ? ` (<b>${esc(S.user.email)}</b>)` : ''}, serta <b>nama peranti</b>.</li>
+      <li>Buka app dan ikut langkah. Di skrin <b>Log masuk akaun penjaga</b>, masukkan <b>emel</b> dan <b>kata laluan</b> akaun ini${S.user?.email ? ` (<b>${esc(S.user.email)}</b>)` : ''}, serta <b>nama peranti</b>.</li>
       <li>Tekan <b>Sambung</b>. Peranti akan muncul di sini.</li></ol>
     <a class="cta" href="/pasang/?ok=1" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Buka panduan pasang</a>
     <div style="border-top:1px solid #E2E8F0;margin:4px 0 0;padding-top:14px;font-weight:700;color:#1E1B4B;font-size:15px">Peranti anak jauh dari anda?</div>
@@ -1740,7 +1740,7 @@ function modalView() {
   if (m === 'ringall') inner = `<h2>Bunyikan ${selected().length} peranti</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Bunyi kuat selama 5 minit untuk mencari peranti, walaupun dalam mod senyap.</p>
     <button class="cta" data-ringall="go">Bunyikan sekarang</button><button class="cta" style="background:#EEF2FF;color:#3730A3" data-ringall="stop">Hentikan bunyi</button>`;
   if (m === 'pause') inner = `<h2>Mod Bebas · ${esc(d?.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Penapis web keluarga kekal ON.</p>${pick}<b style="font-size:14px">Sekatan ON semula secara automatik selepas:</b>${opts('data-pause')}`;
-  const lockTxt = 'Semua app ditutup kecuali panggilan, SMS dan app Dibenarkan. Boleh dibuka dari dashboard, atau dengan PIN ibu bapa di peranti (30 minit). Kunci dibuka secara automatik selepas tempoh yang dipilih.';
+  const lockTxt = 'Semua app ditutup kecuali panggilan, SMS dan app Dibenarkan. Boleh dibuka dari dashboard, atau dengan PIN penjaga di peranti (30 minit). Kunci dibuka secara automatik selepas tempoh yang dipilih.';
   // "Kunci pada jam…": empty = lock now; a time = the lock starts then (today, or tomorrow if that time has passed).
   // Step 1: when the lock starts (optional). Step 2: tap how long it lasts: that tap sends it.
   const lockAt = `<div class="field"><label for="lockat">1. Mula kunci pada jam (pilihan)</label><input id="lockat" type="time"><small>Biarkan kosong untuk kunci sekarang. Perlukan PerisaiKids v1.0.113 (telefon) atau v1.0.7 (PC).</small></div>
@@ -1755,7 +1755,7 @@ function modalView() {
   const kinds = (show) => show ? `<div class="pk-segs" role="radiogroup" aria-label="Jenis kunci">
       <button class="pk-seg k${full ? '' : ' on'}" role="radio" aria-checked="${!full}" data-lockkind="biasa">${ico('lock', full ? '#1E1B4B' : '#fff', 18)}Kunci biasa</button>
       <button class="pk-seg k${full ? ' on' : ''}" role="radio" aria-checked="${full}" data-lockkind="penuh">${ico('ban', full ? '#fff' : '#1E1B4B', 18)}Kunci penuh</button></div>` : '';
-  const fullTxt = 'Skrin gelap. Semua app (termasuk app Dibenarkan) dan internet ditutup. Panggilan dan SMS masih boleh. Hanya dibuka oleh ibu bapa (butang Buka kunci atau PIN di peranti); Bonus tidak membukanya.';
+  const fullTxt = 'Skrin gelap. Semua app (termasuk app Dibenarkan) dan internet ditutup. Panggilan dan SMS masih boleh. Hanya dibuka oleh penjaga (butang Buka kunci atau PIN di peranti); Bonus tidak membukanya.';
   if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2>${kinds(!isPC(d))}<p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${full && !isPC(d) ? fullTxt : lockTxt}</p>`
     + (full && !isPC(d) ? `<button class="cta" style="background:#991B1B" data-hard="on" data-id="${d?.id}">Kunci penuh sehingga dibuka</button>` : lockAt + lockOpts('data-lock'));
   const selNames = selected().map((x) => esc(x.name)).join(', ');
