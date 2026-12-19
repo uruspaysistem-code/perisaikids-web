@@ -221,7 +221,12 @@ function cardState(d) {
   if (hard) return ['closed', 'lock', 'Dikunci penuh' + (online ? '' : ' · tiada sambungan')];
   if (locked) return ['closed', 'lock', (lockWait ? 'Sedang dikunci…' : 'Dikunci') + (st.lockedUntil ? ' · hingga ' + t(st.lockedUntil) : '') + (online ? '' : ' · tiada sambungan')];
   // Opened for a while (bonus, PIN or an older Mod Bebas): shown as Bonus with the time left.
-  if (st.paused) return ['free', 'time', st.pausedUntil && st.pausedUntil < 4e12 ? 'Bonus · baki ' + fmt(Math.max(1, Math.ceil((st.pausedUntil - Date.now()) / 60000))) : 'Bonus · tiada had masa'];
+  // A "Kunci pada jam…" that starts before the bonus ends wins on the phone: the bonus really lasts until then.
+  if (st.paused) {
+    const lf = st.lockFrom > Date.now() ? st.lockFrom : 0, end = st.pausedUntil && st.pausedUntil < 4e12 ? st.pausedUntil : 0;
+    const stop = lf && (!end || lf < end) ? lf : end;
+    return ['free', 'time', stop ? 'Bonus · baki ' + fmt(Math.max(1, Math.ceil((stop - Date.now()) / 60000))) : 'Bonus · tiada had masa'];
+  }
   const sc = activeSched(st);
   if (sc) return ['closed', 'moon', schName(sc) + ' · hingga ' + jamS(sc.end)];
   if (((lim && used >= lim) || st.limitZero) && !oldCount(st)) return ['closed', 'time', 'Had harian telah tamat'];
