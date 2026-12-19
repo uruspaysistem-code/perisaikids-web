@@ -497,7 +497,7 @@ function deviceBox(d, link) {
   }
   return `<div class="fl-dev">
     <${link ? `button data-kid="${d.id}"` : 'div'} class="fl-devrow">${ico(isPC(d) ? 'pc' : 'phone', '#334155', 30)}
-      <div class="grow"><b>${esc(d.name)}${isPC(d) ? ' <small class="pcchip">PC</small>' : ''}</b><span style="color:${color}">${nextText(d)}</span><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}${st.appVersion ? ' · v' + esc(st.appVersion) + (outdated(d) ? ' <b style="color:#B45309;font-weight:600">(versi lama)</b>' : '') : ''}</small></div>
+      <div class="grow"><b>${esc(d.name)}${isPC(d) ? ' <small class="pcchip">PC</small>' : ''}</b><span style="color:${color}">${nextText(d)}</span><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}${st.appVersion ? ' · v' + esc(st.appVersion) : ''}</small></div>
       ${link ? ico('chev', '#94A3B8', 20) : pill(d)}</${link ? 'button' : 'div'}>
     ${nowLine(d, false)}
     ${seen ? `<div class="fl-btns">${locked ? `<button class="fl-btn on" data-quick="unlock" data-id="${d.id}">${ico('unlock', '#fff', 18)}Buka kunci</button>` : `<button class="fl-btn" data-qmodal="lock" data-id="${d.id}">${ico('lock', '#3730A3', 18)}Kunci</button>`}
@@ -1095,7 +1095,7 @@ function kid() {
   const TC = ['#EF4444', '#22C55E', '#6366F1', '#F59E0B', '#06B6D4'];
   return `<div class="v2bar"><button class="back" aria-label="Kembali" data-tab="home">${back}</button>
       <div class="av" style="width:40px;height:40px;border-radius:20px;background:${AVC[i % AVC.length]}">${esc((d.name || '?')[0].toUpperCase())}</div>
-      <div class="grow"><h1>${esc(d.name)}</h1><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}${st.appVersion ? ' · v' + esc(st.appVersion) + (outdated(d) ? ' <b style="color:#B45309;font-weight:600">(versi lama)</b>' : '') : ''}</small></div>${pill(d)}</div>
+      <div class="grow"><h1>${esc(d.name)}</h1><small>${seenText(seen)}${st.battery != null ? ' · bateri ' + st.battery + '%' : ''}${st.appVersion ? ' · v' + esc(st.appVersion) : ''}</small></div>${pill(d)}</div>
   <div class="body">
     ${st.hard ? `<div class="banner" style="background:#FEE2E2;color:#991B1B">🔒 <b>Dikunci penuh.</b> Skrin, semua app dan internet ditutup. Buka dari butang <b>Dikunci penuh</b> di bawah, atau dengan PIN di peranti.</div>` : ''}
     ${askBox(d)}
