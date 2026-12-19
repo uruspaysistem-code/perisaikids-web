@@ -514,7 +514,7 @@ function weekText(c) {
 }
 // App updates: a phone is behind when Play told it there's a newer version, or another Android phone in the family runs a newer one.
 const newestAndroid = () => S.devices.filter((x) => !isPC(x)).reduce((m, x) => Math.max(m, verNum(x.status?.appVersion)), 0);
-const outdated = (d) => !isPC(d) && !!d?.status?.appVersion && (d.status.updAvail === true || verNum(d.status.appVersion) < newestAndroid());
+const outdated = (d) => !!d?.status?.appVersion && (d.status.updAvail === true || (!isPC(d) && verNum(d.status.appVersion) < newestAndroid()));
 // Blocked words: what the phone last reported, or what was just sent and not yet reported back.
 const kwList = (d) => (S.kwPend?.[d?.id] || d?.status?.cfg?.kw || []);
 // Blocked words on every selected device: each keeps its own list, changed by [fn].
@@ -1112,7 +1112,7 @@ function kid() {
       return `<div class="list">
       ${row(`data-sched="${d.id}"`, 'cal', 'Jadual', on.length ? on.map((r) => esc(schName(r)) + ' ' + jamS(r.start) + '–' + jamS(r.end)).join(' · ') : 'Tiada jadual ON')}
       ${row(`data-rules="${d.id}"`, 'apps', 'App', `${(c.blk || []).length} disekat · ${(c.alw || []).length} dibenarkan`)}
-      ${isPC(d) ? '' : row(`data-upd="${d.id}"`, 'down', 'Kemas kini aplikasi', st.appVersion ? 'v' + esc(st.appVersion) + (outdated(d) ? ' · versi baru tersedia, tekan untuk minta kemas kini' : ' · tekan untuk semak kemas kini') : 'Tekan untuk minta kemas kini', outdated(d) ? '#B45309' : '#64748B')}
+      ${row(`data-upd="${d.id}"`, 'down', 'Kemas kini aplikasi', st.appVersion ? 'v' + esc(st.appVersion) + (outdated(d) ? ' · versi baru tersedia, tekan untuk minta kemas kini' : ' · tekan untuk semak kemas kini') : 'Tekan untuk minta kemas kini', outdated(d) ? '#B45309' : '#64748B')}
       ${row(`data-modal="ytr"`, 'web', 'Mod Terhad YouTube', YTR_NAME[ytrOf(d)] + (ytrOf(d) ? ' · video tidak sesuai disembunyikan' : ' · tekan untuk hidupkan'), ytrOf(d) ? '#15803D' : '#64748B')}
       ${row(`data-modal="kw"`, 'ban', 'Kata kunci disekat', kwList(d).length ? esc(kwList(d).join(', ')) : 'Tiada · contoh: ultraman', '#7C3AED')}
       ${webOff ? row(`data-quick="webon" data-id="${d.id}"`, 'web', 'Penapis web OFF', 'Tekan untuk hidupkan semula sekarang', '#B91C1C')
@@ -2047,7 +2047,8 @@ document.addEventListener('click', async (e) => {
   if (d.ytrall != null) { const v = +d.ytrall; S.ytrPend = { ...(S.ytrPend || {}) }; selected().forEach((x) => { S.ytrPend[x.id] = v; }); S.modal = null; render();
     return sendCmdAll('rules', { ytr: v }, `✓ Mod Terhad YouTube ${YTR_NAME[v]} pada peranti dipilih`); }
   const updMsg = ' Skrin kemas kini Google Play akan terbuka di telefon anak: tekan "Kemas kini" di sana. Perlukan v1.0.111; versi lebih lama perlu dikemas kini sendiri dari Play Store.';
-  if (d.upd) { const dv = S.devices.find((x) => x.id === d.upd); return sendCmd(d.upd, 'update', {}, `✓ Permintaan kemas kini dihantar ke ${dv?.name || 'peranti'}.` + updMsg); }
+  if (d.upd) { const dv = S.devices.find((x) => x.id === d.upd);
+    return sendCmd(d.upd, 'update', {}, `✓ Permintaan kemas kini dihantar ke ${dv?.name || 'peranti'}.` + (isPC(dv) ? ' PC akan memuat turun dan memasang versi terkini sendiri dalam beberapa minit (perlukan PerisaiKids PC v1.0.6).' : updMsg)); }
   if ('updall' in d) { S.modal = null; render(); return sendCmdAll('update', {}, '✓ Permintaan kemas kini dihantar ke peranti dipilih.' + updMsg); }
   if (d.kwdelall) { const w = d.kwdelall; return saveKwAll((l) => l.filter((x) => x !== w), `✓ "${w}" tidak lagi disekat pada peranti dipilih`); }
   if (d.ringall) { const stop = d.ringall === 'stop'; S.modal = null; render();
