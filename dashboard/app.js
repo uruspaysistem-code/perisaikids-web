@@ -1164,8 +1164,10 @@ async function askAnswer(id, ok) {
 // Short line about a device for the child picker: what it is doing now, else its state.
 function pickSub(d) {
   const n = d.status?.now, at = n?.at?.toMillis ? n.at.toMillis() : 0;
-  if (at && Date.now() - at < 4 * 60000 && !n.off && !n.home && !n.blk && (n.l || n.p)) return 'Sedang buka ' + (n.l || n.p);
-  return cardState(d)[2];
+  // State with time left (e.g. "Bonus · baki 53m"), plus the app open right now when there is one.
+  const state = cardState(d)[2];
+  if (at && Date.now() - at < 4 * 60000 && !n.off && !n.home && !n.blk && (n.l || n.p)) return state + ' · sedang buka ' + (n.l || n.p);
+  return state;
 }
 function home() {
   const all = S.devices, iph = S.iphones || [];
