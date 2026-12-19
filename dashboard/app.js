@@ -142,6 +142,12 @@ function devState(d) {
     pausedUntil = pc.min > 0 ? pc.at + pc.min * 60000 : 4e12;
   }
   const st2 = { ...st, paused, pausedUntil };
+  // Time just added or taken away, not yet reported back by the phone: show the new limit straight away.
+  const xe = d.cmd?.extra, full = st.lastSeen?.toMillis ? st.lastSeen.toMillis() : 0;
+  if (xe && xe.min && xe.at > full && Date.now() - xe.at < 20 * 60000 && st2.limitMin > 0 && (!xe.day || xe.day === new Date().toISOString().slice(0, 10))) {
+    st2.limitMin = Math.max(0, st2.limitMin + xe.min);
+    st2.extraMin = (st2.extraMin || 0) + xe.min;
+  }
   // Bonus sent but not yet received by the phone (pause is acknowledged; extra is judged by time).
   const ex = d.cmd?.extra;
   const bonusWait = (pending(pc, 'pause') && paused) || !!(ex && ex.min > 0 && ex.at && Date.now() - ex.at < 24 * 3600000 && ex.at - 120000 > seen);
