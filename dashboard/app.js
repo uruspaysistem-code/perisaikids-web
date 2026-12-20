@@ -752,10 +752,14 @@ function liftsAutoCut(dv, key, value) {
   const st = dv?.status || {};
   return (key === 'extra' || key === 'pause') && (value.min || 0) > 0 && st.netCutUntil > Date.now() && st.netCutBy !== 'parent';
 }
-async function sendCmd(id, key, value, msg) {
+// "Kunci pada jam…": the device stays open (like a Bonus, Disekat apps still closed) until the lock starts,
+// even if its time or bonus runs out sooner. Sent next to the lock command.
+const openTill = (from) => ({ min: Math.max(1, Math.ceil((from - Date.now()) / 60000)), keep: true });
+async function sendCmd(id, key, value, msg, extra = {}) {
   const dv = S.devices.find((x) => x.id === id);
   const off = dv && !devState(dv).online;
   const at = Date.now(), ch = { ['cmd.' + key]: { ...value, n: nonce(), at } };
+  Object.entries(extra).forEach(([k, v]) => { ch['cmd.' + k] = { ...v, n: nonce(), at }; });
   if (liftsAutoCut(dv, key, value)) { ch['cmd.netcut'] = { stop: true, n: nonce(), at }; msg += ' · internet dihidupkan semula'; }
   try { await updateDoc(devRef(id), ch); wake([id]); toast(off ? msg + '. Peranti luar talian: akan berkuat kuasa bila peranti ada internet.' : msg); }
   catch (e) { toast(errMsg(e)); }
@@ -2235,7 +2239,7 @@ document.addEventListener('click', async (e) => {
       const p = hardPlan(+d.hard), dv = S.devices.find((x) => x.id === d.id);
       if (p.timed && verNum(dv?.status?.appVersion) < verNum(HARD_TIMED)) return toast(`Jam mula dan tempoh Kunci penuh perlukan PerisaiKids v${HARD_TIMED}. ${dv?.name || 'Peranti ini'} masih v${dv?.status?.appVersion || '?'}: kemas kini app dahulu, atau pilih "Kunci sehingga dibuka" tanpa jam.`);
       S.hardAsk = null; S.modal = null; S.lockKind = null; render();
-      return sendCmd(d.id, 'hard', p.cmd, p.msg);
+      return sendCmd(d.id, 'hard', p.cmd, p.msg + (p.cmd.from ? `. Boleh digunakan hingga ${jam(p.cmd.from)}` : ''), p.cmd.from ? { pause: openTill(p.cmd.from) } : {});
     }
     S.hardAsk = null; S.modal = null; S.lockKind = null; render();
     return d.hard === 'on' ? sendCmd(d.id, 'hard', { on: true }, '🔒 Kunci penuh: skrin dipadam, semua app dan internet ditutup')
@@ -2280,7 +2284,8 @@ document.addEventListener('click', async (e) => {
     const dv1 = S.devices.find((x) => x.id === S.kid);
     if (from && !lockAtOk(dv1)) return toast(`Mula kunci pada jam perlukan PerisaiKids ${isPC(dv1) ? 'PC v' + LOCK_AT_PC : 'v' + LOCK_AT_PHONE}. ${dv1?.name || 'Peranti ini'} masih v${dv1?.status?.appVersion || '?'} dan akan terus dikunci sekarang. Kemas kini app dahulu, atau kosongkan jam.`);
     S.modal = null; render();
-    return sendCmd(S.kid, 'lock', { min: m, ...(from ? { from } : {}) }, (from ? `Peranti akan dikunci pada ${jam(from)}` : 'Peranti dikunci') + (m < 0 ? ' sehingga anda buka' : ` ${m} minit`)); }
+    return sendCmd(S.kid, 'lock', { min: m, ...(from ? { from } : {}) }, (from ? `Peranti akan dikunci pada ${jam(from)}` : 'Peranti dikunci') + (m < 0 ? ' sehingga anda buka' : ` ${m} minit`)
+      + (from ? `. Boleh digunakan hingga ${jam(from)}` : ''), from ? { pause: openTill(from) } : {}); }
   if (d.lockall) { const m = +d.lockall, from = lockFromInput();
     const msg = (from ? `Peranti dipilih akan dikunci pada ${jam(from)}` : 'Peranti dipilih dikunci') + (m < 0 ? ' sehingga anda buka' : ` ${m} minit`);
     if (!from) { S.modal = null; render(); return sendCmdAll('lock', { min: m }, msg); }
@@ -2289,10 +2294,10 @@ document.addEventListener('click', async (e) => {
     if (!ok.length) return toast(`Mula kunci pada jam perlukan PerisaiKids v${LOCK_AT_PHONE} (telefon) atau PC v${LOCK_AT_PC}. Kemas kini app dahulu, atau kosongkan jam.`);
     S.modal = null; render();
     try {
-      const b = writeBatch(db), v = { min: m, from, n: nonce(), at: Date.now() };
-      ok.forEach((x) => b.update(devRef(x.id), { 'cmd.lock': v }));
+      const b = writeBatch(db), at = Date.now(), v = { min: m, from, n: nonce(), at }, open = { ...openTill(from), n: nonce(), at };
+      ok.forEach((x) => b.update(devRef(x.id), { 'cmd.lock': v, 'cmd.pause': open }));
       await b.commit(); wake(ok.map((x) => x.id));
-      toast(msg + ` · ${ok.length} peranti` + (skip.length ? `. Tidak dihantar ke ${skip.join(', ')}: versi app lama akan terus dikunci sekarang, kemas kini dahulu.` : '') + offNote(ok.map((x) => x.id)));
+      toast(msg + ` · ${ok.length} peranti · boleh digunakan hingga ${jam(from)}` + (skip.length ? `. Tidak dihantar ke ${skip.join(', ')}: versi app lama akan terus dikunci sekarang, kemas kini dahulu.` : '') + offNote(ok.map((x) => x.id)));
     } catch (err) { toast(errMsg(err)); }
     return; }
   if (d.cmd === 'unlock') { if (S.devices.find((x) => x.id === S.kid)?.status?.hard) sendCmd(S.kid, 'hard', { on: false }, '🔓 Kunci penuh dibuka');
@@ -2327,7 +2332,8 @@ document.addEventListener('click', async (e) => {
       S.hardAllAsk = false; S.modal = null; S.lockKind = null; render();
       try {
         const b = writeBatch(db), at = Date.now();
-        ok.forEach((x) => b.update(devRef(x.id), { 'cmd.hard': { ...p.cmd, n: nonce(), at } }));
+        ok.forEach((x) => b.update(devRef(x.id), { 'cmd.hard': { ...p.cmd, n: nonce(), at },
+          ...(p.cmd.from ? { 'cmd.pause': { ...openTill(p.cmd.from), n: nonce(), at } } : {}) }));
         await b.commit(); wake(ok.map((x) => x.id));
         toast(p.msg + ` · ${ok.length} peranti` + (skip.length ? `. Tidak dihantar ke ${skip.join(', ')} (perlukan v${HARD_TIMED}).` : ''));
       } catch (err) { toast(errMsg(err)); }
