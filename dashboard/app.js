@@ -838,6 +838,8 @@ const tvCode = (t) => String(t).match(/.{1,4}/g).join('-');
 // ---- "Profil tidak aktif": when each iPhone/TV's DNS last reached the Smart DNS (saved there every ~20 min).
 // Kunci penuh with a start time or a length (older apps only know "on until opened").
 const HARD_TIMED = '1.0.119';
+const LOCK_AT_PHONE = '1.0.113', LOCK_AT_PC = '1.0.7';
+const lockAtOk = (x) => !!x?.status?.appVersion && verNum(x.status.appVersion) >= verNum(isPC(x) ? LOCK_AT_PC : LOCK_AT_PHONE);
 function hardPlan(min) {
   const from = lockFromInput() || 0, start = from || Date.now(), until = min > 0 ? start + min * 60000 : 0;
   const len = min > 0 ? (min >= 60 ? min / 60 + ' jam' : min + ' minit') : '';
@@ -2274,10 +2276,25 @@ document.addEventListener('click', async (e) => {
   if (d.cmd === 'resume') return sendCmd(S.kid, 'pause', { min: 0 }, 'Sekatan aplikasi ON semula');
   if (d.cmd === 'webon') return sendCmd(S.kid, 'web', { min: 0 }, 'Penapis web keluarga ON semula');
   if (d.pauseall) { const m = +d.pauseall; S.modal = null; render(); return sendCmdAll('pause', { min: m, keep: S.pkeep !== false }, pmsg(m, ' pada peranti dipilih')); }
-  if (d.lock) { const m = +d.lock, from = lockFromInput(); S.modal = null; render();
+  if (d.lock) { const m = +d.lock, from = lockFromInput();
+    const dv1 = S.devices.find((x) => x.id === S.kid);
+    if (from && !lockAtOk(dv1)) return toast(`Mula kunci pada jam perlukan PerisaiKids ${isPC(dv1) ? 'PC v' + LOCK_AT_PC : 'v' + LOCK_AT_PHONE}. ${dv1?.name || 'Peranti ini'} masih v${dv1?.status?.appVersion || '?'} dan akan terus dikunci sekarang. Kemas kini app dahulu, atau kosongkan jam.`);
+    S.modal = null; render();
     return sendCmd(S.kid, 'lock', { min: m, ...(from ? { from } : {}) }, (from ? `Peranti akan dikunci pada ${jam(from)}` : 'Peranti dikunci') + (m < 0 ? ' sehingga anda buka' : ` ${m} minit`)); }
-  if (d.lockall) { const m = +d.lockall, from = lockFromInput(); S.modal = null; render();
-    return sendCmdAll('lock', { min: m, ...(from ? { from } : {}) }, (from ? `Peranti dipilih akan dikunci pada ${jam(from)}` : 'Peranti dipilih dikunci') + (m < 0 ? ' sehingga anda buka' : ` ${m} minit`)); }
+  if (d.lockall) { const m = +d.lockall, from = lockFromInput();
+    const msg = (from ? `Peranti dipilih akan dikunci pada ${jam(from)}` : 'Peranti dipilih dikunci') + (m < 0 ? ' sehingga anda buka' : ` ${m} minit`);
+    if (!from) { S.modal = null; render(); return sendCmdAll('lock', { min: m }, msg); }
+    // A start time only goes to devices that understand it: older apps would ignore it and lock at once.
+    const ok = selected().filter(lockAtOk), skip = selected().filter((x) => !ok.includes(x)).map((x) => x.name);
+    if (!ok.length) return toast(`Mula kunci pada jam perlukan PerisaiKids v${LOCK_AT_PHONE} (telefon) atau PC v${LOCK_AT_PC}. Kemas kini app dahulu, atau kosongkan jam.`);
+    S.modal = null; render();
+    try {
+      const b = writeBatch(db), v = { min: m, from, n: nonce(), at: Date.now() };
+      ok.forEach((x) => b.update(devRef(x.id), { 'cmd.lock': v }));
+      await b.commit(); wake(ok.map((x) => x.id));
+      toast(msg + ` · ${ok.length} peranti` + (skip.length ? `. Tidak dihantar ke ${skip.join(', ')}: versi app lama akan terus dikunci sekarang, kemas kini dahulu.` : '') + offNote(ok.map((x) => x.id)));
+    } catch (err) { toast(errMsg(err)); }
+    return; }
   if (d.cmd === 'unlock') { if (S.devices.find((x) => x.id === S.kid)?.status?.hard) sendCmd(S.kid, 'hard', { on: false }, '🔓 Kunci penuh dibuka');
     return sendCmd(S.kid, 'lock', { min: 0 }, 'Kunci peranti dibuka'); }
   if (d.okseen) { try { localStorage.setItem('pk_ok_seen', d.okseen); } catch {} return render(); }
