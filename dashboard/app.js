@@ -156,6 +156,10 @@ function devState(d) {
   }
   // The parent took away all of today's time: the phone reports limit 0, which means no time left (not "no limit").
   if (!st2.limitMin && (st2.extraMin || 0) < 0 && st.cfg?.entOn !== false) st2.limitZero = true;
+  // Had sehari OFF (just switched on the dashboard, or as the phone reports it): no daily limit, so no "baki".
+  const rc = d.cmd?.rules;
+  const entOff = rc && 'entOn' in rc && (!st.cfg || rc.at > full) ? rc.entOn === false : st.cfg?.entOn === false;
+  if (entOff) { st2.limitMin = 0; st2.limitZero = false; st2.extraMin = 0; }
   // Bonus sent but not yet received by the phone (pause is acknowledged; extra is judged by time).
   const ex = d.cmd?.extra;
   const bonusWait = (pending(pc, 'pause') && paused) || !!(ex && ex.min > 0 && ex.at && Date.now() - ex.at < 24 * 3600000 && ex.at - 120000 > seen);
