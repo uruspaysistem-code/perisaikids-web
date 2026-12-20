@@ -818,6 +818,15 @@ function allowCard() {
     <form id="allowform" class="allow-add"><input id="allowin" placeholder="contoh: sekolahku.edu.my" autocomplete="off" autocapitalize="none" inputmode="url"><button class="cta" type="submit">Tambah</button></form>
     <span style="font-size:12px;color:#94A3B8">Perlu PerisaiKids v1.0.96 ke atas di peranti anak.</span></div>`;
 }
+// Popup on the child's device for a Bonus or a lock set for later (and the 5-minute warning). On unless turned off.
+function popupCard() {
+  const on = S.family?.headsPopup !== false;
+  return `<div class="card" style="gap:10px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+    <b style="font-size:15px;color:#1E1B4B">Popup makluman di peranti anak</b>
+    <button data-hpop="${on ? 'off' : 'on'}" aria-pressed="${on}" style="min-width:64px;padding:6px 14px;border-radius:999px;border:0;font-weight:700;cursor:pointer;${on ? 'background:#16A34A;color:#fff' : 'background:#E2E8F0;color:#475569'}">${on ? 'ON' : 'OFF'}</button></div>
+    <p class="pinc-sub" style="margin:0">Bila penjaga beri Bonus atau tetapkan masa kunci, makluman dipaparkan di tengah skrin peranti anak. Anak perlu tekan OK untuk teruskan. Bila OFF, hanya notifikasi biasa dipaparkan.</p>
+    <span style="font-size:12px;color:#94A3B8">Perlu PerisaiKids v1.0.123 ke atas di telefon anak.</span></div>`;
+}
 async function saveAllow(list) {
   const uid = S.user.uid, b = writeBatch(db);
   b.set(doc(db, 'families', uid), { webAllow: list }, { merge: true });
@@ -1585,6 +1594,7 @@ function acc() {
     ${acct().status === 'trial' ? premiumCard(false) : acct().status === 'approved' ? `<div class="card" style="flex-direction:row;align-items:center;gap:12px"><span class="prem-tag" style="background:#15803D;color:#fff">AKTIF</span><div class="grow"><b>Langganan tahunan</b><div style="font-size:13px;color:#64748B">${acct().end ? 'Aktif hingga ' + new Date(acct().end).toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Akses penuh'}</div></div>${acct().end ? '<button class="link" style="padding:0" data-modal="pay">Perbaharui</button>' : ''}</div>` : ''}
     ${pinCard(pin, rot)}
     ${allowCard()}
+    ${popupCard()}
     <div class="card" style="gap:10px"><b style="font-size:16px">Hujung minggu keluarga</b>
       <span style="font-size:13px;line-height:1.5;color:#475569">Digunakan untuk had masa <b>Sekolah &amp; cuti</b> semua peranti.</span>
       <div class="wk-we" style="padding:0;border:0;background:none;justify-content:flex-start"><div>${[['ss', 'Sabtu & Ahad'], ['js', 'Jumaat & Sabtu']].map(([k, l]) => `<button aria-pressed="${famWe() === k}" data-famwe="${k}">${l}</button>`).join('')}</div></div>
@@ -2259,6 +2269,14 @@ document.addEventListener('click', async (e) => {
     notifyPaid();
     return toast('Terima kasih. Hantar resit di WhatsApp, admin akan aktifkan akaun anda.');
   }
+  if (d.hpop) { const on = d.hpop === 'on', uid = S.user.uid;
+    try {
+      const b = writeBatch(db);
+      b.set(doc(db, 'families', uid), { headsPopup: on }, { merge: true });
+      b.set(doc(db, 'families', uid, 'meta', 'lock'), { headsPopup: on }, { merge: true });
+      await b.commit(); S.family = { ...(S.family || {}), headsPopup: on }; render();
+      return toast(on ? 'Popup makluman ON di peranti anak' : 'Popup makluman OFF · hanya notifikasi biasa');
+    } catch (e) { return toast(errMsg(e)); } }
   if ('welcomedone' in d) { S.welcomePay = false; return render(); }
   if ('showpin' in d) { S.showPin = !S.showPin; return render(); }
   if (d.rotpick) { S.rotPick = Number(d.rotpick); return render(); }
