@@ -1731,6 +1731,12 @@ function modalView() {
   if (m === 'extraall') { const n = selected().length; inner = `<h2>Bonus · ${n} peranti</h2>
     <p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Bonus <b>terus membuka</b> setiap peranti yang dipilih untuk tempoh itu, walaupun sedang dikunci, dalam waktu jadual atau had harian telah tamat. Hari ini sahaja; selepas itu peraturan biasa berjalan semula.</p>
     <div class="wheelbox">${wheel()}<button class="cta" data-wapply>Guna pada ${n} peranti</button></div><span class="sub">App Disekat kekal tertutup. Pilih nilai tolak (−) untuk kurangkan masa hari ini.</span>`; }
+  // Buka kunci for the selected devices, with the same time left today for all of them (or no daily limit today).
+  if (m === 'unlockall') { const n = selected().length; inner = `<h2>Buka kunci · ${n} peranti</h2>
+    <p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selected().map((x) => esc(x.name)).join(', ')}</b>. Kunci dibuka sekarang. Pilih <b>baki masa skrin hari ini</b>, sama untuk semua peranti dipilih. Bila baki habis, app ditutup (Had harian telah tamat).</p>
+    <div class="wheelbox">${wheel(IOS_BONUS, (v) => 'Baki ' + lockLabel(v))}<button class="cta" data-uapply>Buka kunci</button></div>
+    <button class="cta" style="background:#fff;color:#1E1B4B;border:1.5px solid #C7D2FE" data-unolimit>Buka kunci · tiada had harian hari ini</button>
+    <span class="sub">Panggilan, SMS dan app Dibenarkan sentiasa boleh digunakan. App Disekat dan jadual kekal seperti biasa.</span>`; }
   if (m === 'all') { const sel = selected(), ds = S.devices, off = sel.length ? '' : ' disabled';
     const mode = (attr, icon, color, bg, title, sub) => `<button class="am-mode" ${attr}${off}><span class="am-mi" style="background:${bg}">${ico(icon, color, 22)}</span><b>${title}</b><small>${sub}</small></button>`;
     // Same rows, icons and order as one device's TETAPAN list.
@@ -1749,7 +1755,7 @@ function modalView() {
     ${(() => {
       // Buka kunci for the selected devices that are locked (Kunci or Kunci penuh), like one device's Buka kunci.
       const locked = sel.filter((x) => devState(x).locked);
-      return locked.length ? `<button class="cta" style="background:#1E1B4B" data-cmdall="unlock"${off}>${ico('unlock', '#fff', 20)} Buka kunci · ${locked.length} peranti dikunci</button>
+      return locked.length ? `<button class="cta" style="background:#1E1B4B" data-modal="unlockall"${off}>${ico('unlock', '#fff', 20)} Buka kunci · ${locked.length} peranti dikunci</button>
         <span style="font-size:12.5px;color:#64748B;margin-top:-6px">${esc(locked.map((x) => x.name).join(', '))}</span>` : '';
     })()}
     <b class="am-h">Tetapan</b>
@@ -2068,6 +2074,29 @@ document.addEventListener('click', async (e) => {
   if ('tdone' in d && S.kid) { const dv = S.devices.find((x) => x.id === S.kid), st = dv?.status || {}; const v = S.wv || 0, add = bonusMin(dv, v), nl = Math.max(0, (st.limitMin || 0) + add); S.modal = null; S.wv = null; render();
     if (v > 0 && bonusOpens(dv)) return sendCmd(S.kid, 'pause', { min: v, keep: true }, `✓ ${wLabel(v)}: app dibuka sekarang selama ${fmt(v)}, kemudian ditutup semula`);
     return sendCmd(S.kid, 'extra', { min: add, ...(v > 0 ? { fromNow: v } : {}), day: new Date().toISOString().slice(0, 10) }, add !== v ? `✓ App dibuka sekarang selama ${fmt(v)} · had hari ini jadi ${fmt(nl)}` : `✓ ${wLabel(v)} · had hari ini jadi ${fmt(nl)}`); }
+  if ('uapply' in d || 'unolimit' in d) {
+    // v minutes left today for every selected device, or -1 = no daily limit for the rest of today.
+    const v = 'unolimit' in d ? -1 : (S.wv || 15), sel = selected(), at = Date.now(), day = new Date().toISOString().slice(0, 10);
+    const mid = new Date(); mid.setHours(24, 0, 0, 0);
+    const left = v > 0 ? v : Math.ceil((mid - at) / 60000);
+    S.modal = null; S.wv = null; render();
+    try {
+      const b = writeBatch(db), skip = [];
+      sel.forEach((x) => {
+        const ch = { 'cmd.lock': { min: 0, n: nonce(), at } };
+        if (x.status?.hard) ch['cmd.hard'] = { on: false, n: nonce(), at };
+        // Today's limit becomes "used so far + v", so the time left is exactly v whatever was left before.
+        const lim = x.status?.limitMin || 0, used = x.status?.usedMin || 0;
+        if (lim > 0) ch['cmd.extra'] = { min: used + left - lim, day, n: nonce(), at };
+        // No daily limit on this device: it closes again at the same time as the others (locked until you open it).
+        else if (v > 0) { if (lockAtOk(x)) ch['cmd.lock'] = { min: -1, from: at + v * 60000, n: nonce(), at }; else skip.push(x.name); }
+        b.update(devRef(x.id), ch);
+      });
+      await b.commit(); wake(sel.map((x) => x.id));
+      toast(`🔓 Kunci dibuka · ${sel.length} peranti · ` + (v > 0 ? `baki ${lockLabel(v)} (hingga ${jam(at + v * 60000)})` : 'tiada had harian hari ini')
+        + (skip.length ? `. ${skip.join(', ')}: tiada had harian dan versi app lama, jadi dibuka tanpa had.` : '') + offNote(sel.map((x) => x.id)));
+    } catch (err) { toast(errMsg(err)); }
+    return; }
   if ('wapply' in d) { const v = S.wv || 0, ds = selected(), n = ds.length; S.modal = null; S.wv = null; render();
     if (!n) return toast('Tandakan sekurang-kurangnya satu peranti');
     // Phones in a schedule or locked get the minutes as Mod Bebas now; the others get bonus on today's limit.
