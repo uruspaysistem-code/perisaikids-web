@@ -242,6 +242,16 @@ const ST_ICON = { clock: '⏳', alert: '⚠️', lock: '🔒', unlock: '🔓', m
 // Time already used up: a bonus counts from now, so "+30 minit" really gives 30 minutes of use.
 const bonusMin = (d, v) => { const st = d?.status || {}, lim = st.limitMin || 0, used = st.usedMin || 0; return v > 0 && lim && used >= lim ? used - lim + v : v; };
 const bonusOpens = (d) => { const st = d?.status || {}; return !st.paused && (!!activeSched(st) || devState(d).locked); };
+// Minutes left of a Bonus running on the device now (0 when none).
+const bonusLeft = (d) => { const st = d?.status || {}; return st.paused && st.pauseKeep && st.pausedUntil > Date.now() ? Math.ceil((st.pausedUntil - Date.now()) / 60000) : 0; };
+// What a Bonus of v minutes sends: added to a Bonus already running; opens a locked (even Kunci penuh) or
+// scheduled device for that long; otherwise more time today.
+function bonusPlan(d, v) {
+  const left = bonusLeft(d);
+  if (left > 0) return ['pause', left + v > 0 ? { min: left + v, keep: true } : { min: 0 }];
+  if (v > 0 && bonusOpens(d)) return ['pause', { min: v, keep: true }];
+  return ['extra', { min: bonusMin(d, v), ...(v > 0 ? { fromNow: v } : {}), day: new Date().toISOString().slice(0, 10) }];
+}
 function stateChip(d) {
   const [k, i, label] = cardState(d);
   const word = { open: 'BOLEH GUNA', free: 'BOLEH GUNA', closed: 'TERTUTUP', danger: 'TAK DILINDUNGI', off: '' }[k];
@@ -2076,6 +2086,7 @@ document.addEventListener('click', async (e) => {
     if (c) c.entOn = on; render(); return sendRules(S.kid, { entOn: on }, on ? '✓ Had sehari ON dan dihantar ke peranti' : '✓ Had sehari OFF dan dihantar ke peranti'); }
   if (d.tstep) { S.td = Math.max(0, Math.min(720, (S.td || 0) + +d.tstep)); return render(); }
   if ('tdone' in d && S.kid) { const dv = S.devices.find((x) => x.id === S.kid), st = dv?.status || {}; const v = S.wv || 0, add = bonusMin(dv, v), nl = Math.max(0, (st.limitMin || 0) + add); S.modal = null; S.wv = null; render();
+    if (bonusLeft(dv)) { const [k, val] = bonusPlan(dv, v); return sendCmd(S.kid, k, val, `✓ ${wLabel(v)}: baki bonus kini ${fmt(Math.max(0, bonusLeft(dv) + v))}`); }
     if (v > 0 && bonusOpens(dv)) return sendCmd(S.kid, 'pause', { min: v, keep: true }, `✓ ${wLabel(v)}: app dibuka sekarang selama ${fmt(v)}, kemudian ditutup semula`);
     return sendCmd(S.kid, 'extra', { min: add, ...(v > 0 ? { fromNow: v } : {}), day: new Date().toISOString().slice(0, 10) }, add !== v ? `✓ App dibuka sekarang selama ${fmt(v)} · had hari ini jadi ${fmt(nl)}` : `✓ ${wLabel(v)} · had hari ini jadi ${fmt(nl)}`); }
   if ('uapply' in d || 'unolimit' in d) {
@@ -2291,8 +2302,8 @@ document.addEventListener('click', async (e) => {
   // Bonus for one device: always opens it (Kunci, jadual or time up) for that long.
   if (d.bonus1 && S.kid) {
     const v = +d.bonus1, dv = S.devices.find((x) => x.id === S.kid), t = v >= 60 ? v / 60 + ' jam' : v + ' minit'; S.modal = null; render();
-    if (bonusOpens(dv)) return sendCmd(S.kid, 'pause', { min: v, keep: true }, `✓ Bonus ${t}: peranti dibuka sekarang`);
-    return sendCmd(S.kid, 'extra', { min: bonusMin(dv, v), fromNow: v, day: new Date().toISOString().slice(0, 10) }, `✓ Bonus ${t} untuk ${dv?.name || 'peranti'}`);
+    const [k, val] = bonusPlan(dv, v), left = bonusLeft(dv);
+    return sendCmd(S.kid, k, val, left ? `✓ Bonus ditambah ${t}: baki kini ${fmt(left + v)}` : `✓ Bonus ${t}: ${dv?.name || 'peranti'} dibuka sekarang`);
   }
   if (d.askok) return askAnswer(d.askok, true);
   if (d.askno) return askAnswer(d.askno, false);
@@ -2420,12 +2431,9 @@ document.addEventListener('click', async (e) => {
     // Bonus always wins: a locked or scheduled device opens for the bonus; one whose time is up gets the full bonus from now.
     try {
       const b = writeBatch(db);
-      sel.forEach((x) => {
-        if (v > 0 && bonusOpens(x)) b.update(devRef(x.id), { 'cmd.pause': { min: v, keep: true, n: nonce(), at } });
-        else b.update(devRef(x.id), { 'cmd.extra': { min: bonusMin(x, v), ...(v > 0 ? { fromNow: v } : {}), day, n: nonce(), at } });
-      });
+      sel.forEach((x) => { const [k, val] = bonusPlan(x, v); b.update(devRef(x.id), { ['cmd.' + k]: { ...val, n: nonce(), at } }); });
       await b.commit(); wake(sel.map((x) => x.id));
-      toast(`✓ ${tText(v)} masa skrin untuk ${n} peranti (hari ini sahaja)`);
+      toast(`✓ Bonus ${tText(v)} untuk ${n} peranti · dibuka sekarang, termasuk yang dikunci`);
     } catch (err) { toast(errMsg(err)); }
     return; }
   if (d.extra) { const v = +d.extra; S.modal = null; render();
