@@ -1129,10 +1129,7 @@ function pinCard(pin, rot) {
       <div class="pinc-act"><button class="pinc-btn" data-showpin>${S.showPin ? 'Sorok' : 'Tunjuk'}</button>${rot ? '' : '<button class="pinc-btn alt" data-go="pin">Tukar</button>'}</div></div>
     ${rot ? `<div class="pinc-bar"><i style="width:${Math.round(done * 100)}%"></i></div>
       <div class="pinc-meta"><span>PIN baru dalam <b>${rotLeftMin(rot.every)} min</b></span><span>Bertukar ${hhmm(Date.now() + rotLeftMin(rot.every) * 60000)}</span></div>` : ''}
-    <div class="pinc-sep"></div>
-    <div><b style="font-size:15px;color:#1E1B4B">PIN bertukar sendiri</b>
-      <p class="pinc-sub">PIN baru dijana secara rawak ikut masa, jadi PIN lama tak boleh diguna berulang kali. Peranti anak tahu PIN baru walaupun tanpa internet.</p></div>
-    <div class="pinc-seg" role="radiogroup">${seg.map(([m, l]) => `<button role="radio" aria-checked="${(rot?.every || 0) === m}" data-rot="${m}">${l}</button>`).join('')}<button role="radio" aria-checked="${custom}" data-modal="rot">${custom ? rotLabel(rot.every) : 'Lain'}</button></div>
+    <p class="pinc-sub" style="margin:4px 0 0">PIN ini digunakan di skrin kunci telefon anak untuk membuka selama 30 minit.</p>
   </div>`;
 }
 let rotTimer = null;
@@ -1682,8 +1679,12 @@ function act() {
 
 function acc() {
   const pin = S.family?.pin;
-  const rot = rotCfg();
-  if (rot && !S.rotPin) refreshRot();
+  // "PIN bertukar sendiri" is no longer offered: a family that had it on goes back to its fixed PIN (once).
+  if (rotCfg() && !S.rotOff) {
+    S.rotOff = true;
+    setRotation(0).then(() => { if (S.family) S.family.pinRot = { every: 0, key: '' }; toast('PIN bertukar sendiri dimatikan. PIN keluarga kini PIN tetap: tekan Tunjuk untuk melihat, atau Tukar.'); render(); }).catch((e) => toast(errMsg(e)));
+  }
+  const rot = null;
   return `<div class="bar" style="padding:20px 16px"><div class="av" style="width:56px;height:56px;border-radius:28px;background:#E0E7FF;color:#4338CA;font-size:22px">${esc((S.user.email || '?')[0].toUpperCase())}</div><div style="margin-left:8px"><h1>Akaun saya</h1><small>${esc(S.user.email)}</small></div></div>
   <div class="body">
     ${acct().status === 'trial' ? premiumCard(false) : acct().status === 'approved' ? `<div class="card" style="flex-direction:row;align-items:center;gap:12px"><span class="prem-tag" style="background:#15803D;color:#fff">AKTIF</span><div class="grow"><b>Langganan tahunan</b><div style="font-size:13px;color:#64748B">${acct().end ? 'Aktif hingga ' + new Date(acct().end).toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Akses penuh'}</div></div>${acct().end ? '<button class="link" style="padding:0" data-modal="pay">Perbaharui</button>' : ''}</div>` : ''}
