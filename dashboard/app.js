@@ -1351,8 +1351,8 @@ function kid() {
       ${row(`data-modal="kw"`, 'ban', 'Kata kunci disekat', kwList(d).length ? esc(kwList(d).join(', ')) : 'Tiada · contoh: ultraman', '#7C3AED')}
       ${webOff ? row(`data-quick="webon" data-id="${d.id}"`, 'web', 'Penapis web OFF', 'Tekan untuk hidupkan semula sekarang', '#B91C1C')
         : row(`data-qmodal="weboff" data-id="${d.id}"`, 'web', 'Penapis web', 'ON · laman dewasa disekat', '#15803D')}
-      ${isPC(d) ? '' : st.netCutUntil > Date.now() ? row(`data-quick="netcutend" data-id="${d.id}"`, 'web', 'Internet OFF', (st.netCutUntil > Date.now() + 365 * 864e5 ? 'Sehingga anda ON semula' : 'Hingga ' + t(st.netCutUntil)) + ' · tekan untuk ON sekarang', '#DC2626')
-        : row(`data-qmodal="netoff" data-id="${d.id}"`, 'web', 'Internet', st.netCutBy === undefined && st.netcutOn === undefined ? 'Perlukan PerisaiKids v1.0.76 di peranti anak' : 'ON · tekan untuk matikan internet peranti ini', '#15803D')}
+      ${/* The "Internet" switch is no longer offered; a device still cut off keeps a button to turn it back ON. */
+        !isPC(d) && st.netCutUntil > Date.now() ? row(`data-quick="netcutend" data-id="${d.id}"`, 'web', 'Internet OFF', (st.netCutUntil > Date.now() + 365 * 864e5 ? 'Sehingga anda ON semula' : 'Hingga ' + t(st.netCutUntil)) + ' · tekan untuk ON sekarang', '#DC2626') : ''}
       ${isPC(d) ? '' : st.ringing ? row(`data-ring="stop" data-id="${d.id}"`, 'ring', 'Sedang berbunyi…', 'Tekan untuk hentikan bunyi', '#DC2626')
         : row(`data-ring="go" data-id="${d.id}"`, 'ring', 'Bunyikan peranti', 'Bunyi kuat 5 minit untuk cari peranti, walaupun dalam mod senyap', '#0891B2')}
       
