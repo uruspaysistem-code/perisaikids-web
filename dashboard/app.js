@@ -518,7 +518,9 @@ function deviceBox(d, link) {
     const seg = (attr, icon, label, on, cls) => `<button class="pk-seg ${cls}${on ? ' on' : ''}" ${on ? 'aria-pressed="true"' : attr + ` data-id="${d.id}"`}>${ico(icon, on ? '#fff' : '#1E1B4B', 18)}${label}</button>`;
     return `<div class="fl-dev">${stateChip(d)}
     ${seen ? `<div class="pk-segs" role="group" aria-label="Mod peranti">
-      ${seg('data-qmodal="lock"', 'lock', 'Kunci', locked, 'k')}
+      ${locked /* Locked: this button opens it (tap Buka kunci to open), the way the home card does. */
+        ? `<button class="pk-seg k on" data-qmodal="unlock" data-id="${d.id}">${ico('unlock', '#fff', 18)}Buka kunci</button>`
+        : seg('data-qmodal="lock"', 'lock', 'Kunci', false, 'k')}
       ${seg('data-quick="normal"', 'set', 'Ikut peraturan', !locked && !paused, 'b')}
       ${seg('data-qmodal="today"', 'time', 'Bonus', false, 'f')}
     </div><small class="pk-hint">Ikut peraturan = jadual &amp; app Disekat berjalan seperti biasa.</small>` : ''}</div>`;
