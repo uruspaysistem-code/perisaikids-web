@@ -1842,7 +1842,9 @@ function modalView() {
       <div class="sch-chips">${ds.map((x) => `<button aria-pressed="${sel.includes(x)}" data-sel="${x.id}">${sel.includes(x) ? '✓ ' : ''}${connDot(x)}${esc(x.name)}</button>`).join('')}</div></div>
     <b class="am-h">Mod peranti</b>
     <div class="am-modes">
-      ${mode('data-modal="lockall"', 'lock', '#fff', '#1E1B4B', 'Kunci', 'peranti dikunci')}
+      ${sel.length && sel.every((x) => devState(x).locked) /* all selected are locked: this card opens them */
+        ? mode('data-modal="unlockall"', 'unlock', '#fff', '#1E1B4B', 'Buka kunci', sel.length + ' peranti dikunci')
+        : mode('data-modal="lockall"', 'lock', '#fff', '#1E1B4B', 'Kunci', 'peranti dikunci')}
       ${mode('data-cmdall="normal"', 'set', '#fff', '#4F46E5', 'Ikut peraturan', 'jadual &amp; app')}
       ${mode('data-modal="extraall"', 'time', '#fff', '#D97706', 'Bonus', 'buka sekarang')}
     </div>
