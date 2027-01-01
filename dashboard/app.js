@@ -251,9 +251,7 @@ const bonusLeft = (d) => { const st = d?.status || {}; return st.paused && st.pa
 // scheduled device for that long; otherwise more time today.
 function bonusPlan(d, v) {
   const left = bonusLeft(d);
-  if (left > 0) return ['pause', left + v > 0 ? { min: left + v, keep: true } : { min: 0 }];
-  if (v > 0 && bonusOpens(d)) return ['pause', { min: v, keep: true }];
-  return ['extra', { min: bonusMin(d, v), ...(v > 0 ? { fromNow: v } : {}), day: new Date().toISOString().slice(0, 10) }];
+  return ['pause', left + v > 0 ? { min: left + v, keep: true } : { min: 0 }];
 }
 function stateChip(d) {
   const [k, i, label] = cardState(d);
@@ -470,9 +468,7 @@ function timeBox(d) {
       <div class="fl-apps">${top.map((a) => `<i${a.p ? ` data-icp="${esc(a.p)}"` : ''} title="${esc(a.label)}">${esc((a.label || '?')[0].toUpperCase())}</i>`).join('')}</div>
     </div>
     ${lim || z ? `<div class="pk-bar"><i style="width:${pct}%;background:${col}"></i></div>` : ''}
-    <small class="sub" style="display:block;margin-top:${lim || z ? 0 : 8}px">${c.entOn === false || (!lim && !z) ? 'Had harian OFF' : 'Had: ' + weekText(c) + (st.extraMin ? ` · hari ini ${st.extraMin > 0 ? '+' : '−'}${fmt(Math.abs(st.extraMin))}` : '')}</small>
-    ${seen ? `<div class="pk-2">${lim || z ? `<button class="fl-btn" data-qmodal="today" data-id="${d.id}">${ico('time', '#3730A3', 18)}± Masa hari ini</button>` : ''}
-      <button class="fl-btn" data-limits="${d.id}">${ico('hour', '#3730A3', 18)}${lim || z ? 'Tukar had' : 'Set had masa'}</button></div>` : ''}
+    ${c.entOn === false || (!lim && !z) ? '' : `<small class="sub" style="display:block">Had: ${weekText(c)}</small>`}
   </div>`;
 }
 // Live "now using" (phone v1.0.70+). Elapsed time uses the phone's own clock, so a skewed clock doesn't matter.
@@ -525,7 +521,7 @@ function deviceBox(d, link) {
       ${seg('data-qmodal="lock"', 'lock', 'Kunci', locked, 'k')}
       ${seg('data-quick="normal"', 'set', 'Ikut peraturan', !locked && !paused, 'b')}
       ${seg('data-qmodal="today"', 'time', 'Bonus', false, 'f')}
-    </div><small class="pk-hint">Ikut peraturan = had masa, jadual &amp; app Disekat berjalan seperti biasa.</small>` : ''}</div>`;
+    </div><small class="pk-hint">Ikut peraturan = jadual &amp; app Disekat berjalan seperti biasa.</small>` : ''}</div>`;
   }
   return `<div class="fl-dev">
     <${link ? `button data-kid="${d.id}"` : 'div'} class="fl-devrow">${ico(isPC(d) ? 'pc' : 'phone', '#334155', 30)}
@@ -533,7 +529,7 @@ function deviceBox(d, link) {
       ${link ? ico('chev', '#94A3B8', 20) : pill(d)}</${link ? 'button' : 'div'}>
     ${nowLine(d, false)}
     ${seen ? `<div class="fl-btns">${locked ? `<button class="fl-btn on" data-qmodal="unlock" data-id="${d.id}">${ico('unlock', '#fff', 18)}Buka kunci</button>` : `<button class="fl-btn" data-qmodal="lock" data-id="${d.id}">${ico('lock', '#3730A3', 18)}Kunci</button>`}
-      <button class="fl-btn" data-qmodal="today" data-id="${d.id}">${ico('time', '#3730A3', 18)}± Masa</button></div>`
+      <button class="fl-btn" data-qmodal="today" data-id="${d.id}">${ico('time', '#3730A3', 18)}Bonus</button></div>`
       : '<div class="info" style="font-size:13px">Menunggu peranti bersambung: pastikan internet ON dan buka PerisaiKids sekali.</div>'}
   </div>`;
 }
@@ -579,8 +575,8 @@ function quickActs(d, big) {
   const b = (attr, icon, color, label, on) => `<button class="qa${on ? ' on' : ''}${big ? ' big' : ''}" ${attr} data-id="${d.id}">${ico(icon, on ? '#fff' : color, big ? 24 : 22)}<span>${label}</span></button>`;
   return `<div class="qas">
     ${locked ? b('data-qmodal="unlock"', 'unlock', '#fff', 'Buka kunci', true) : b('data-qmodal="lock"', 'lock', '#1E1B4B', 'Kunci')}
-    ${st.paused ? b('data-quick="resume"', 'check', '#fff', 'ON semula', true) : b('data-qmodal="pause"', 'unlock', '#1E1B4B', 'Buka app')}
-    ${b('data-qmodal="extra"', 'time', '#1E1B4B', '± Masa')}
+    ${st.paused ? b('data-quick="resume"', 'check', '#fff', 'Ikut peraturan', true) : ''}
+    ${b('data-qmodal="today"', 'time', '#1E1B4B', 'Bonus')}
     ${webOff ? b('data-quick="webon"', 'web', '#fff', 'Web OFF', true) : b('data-qmodal="weboff"', 'web', '#15803D', 'Web ON')}
   </div>`;
 }
@@ -861,6 +857,33 @@ function trackCard() {
     ${rows.map(([d, s]) => `<div class="trk-r">${connDot(d)}<b>${esc(d.name)}</b><span class="${s}">${s === 'off' ? '📴 ' + conn(d)[1] + ' · berkuat kuasa bila bersambung' : txt[s]}</span></div>`).join('')}
     ${off.length ? '<p class="trk-tip">Peranti luar talian akan menerima arahan sebaik ada internet. Kalau kerap berlaku, di telefon itu tetapkan <b>Bateri › PerisaiKids › Tiada had</b>.</p>' : ''}
     <div class="trk-b"><button class="link" data-trackretry>Cuba semula</button><button class="link" data-trackclose>Tutup</button></div></div>`;
+}
+
+// ---- Simpler PerisaiKids (2027): daily limits, Kunci penuh, Mod Bebas and the internet switch are gone from the
+// dashboard. Once per family, turn them off on the devices that still have them, so nothing stays on that the
+// parent can no longer see or change.
+async function migrateSimple() {
+  if (S.migrating || !S.user || !S.family || S.family.simpleV1 || !S.devices.length) return;
+  S.migrating = true;
+  try {
+    const b = writeBatch(db), at = Date.now(), now = Date.now();
+    S.devices.forEach((x) => {
+      const st = x.status; if (!st) return;
+      const c = st.cfg || {}, ch = {};
+      if (c.entOn !== false && ((st.limitMin || 0) > 0 || st.limitZero)) {
+        const cat = catsFrom(x.id), pick = (k) => Object.keys(cat).filter((p) => cat[p] === k);
+        ch['cmd.rules'] = { ent: pick('ent'), blk: pick('blk'), alw: pick('alw'), lim: c.lim ?? 60, entOn: false, all: true, n: nonce(), at };
+      }
+      if (st.hard) { ch['cmd.hard'] = { on: false, n: nonce(), at }; ch['cmd.lock'] = { min: -1, n: nonce(), at }; }
+      if (st.netCutUntil > now && st.netCutBy === 'parent') ch['cmd.netcut'] = { stop: true, n: nonce(), at };
+      if (st.paused && !st.pauseKeep) ch['cmd.pause'] = { min: 0, n: nonce(), at };
+      if (Object.keys(ch).length) b.update(devRef(x.id), ch);
+    });
+    b.set(doc(db, 'families', S.user.uid), { simpleV1: true }, { merge: true });
+    await b.commit();
+    S.family = { ...S.family, simpleV1: true };
+  } catch (e) { console.warn('simpleV1', e); }
+  S.migrating = false;
 }
 
 // Rotating family PIN (like an authenticator app): dashboard and phones work out the same 4 digits from a shared key
@@ -1695,15 +1718,11 @@ function modalView() {
   const d = S.devices.find((x) => x.id === S.kid);
   let inner = '';
   if (m === 'install') inner = `<h2>Pasang pada peranti baru</h2>${installSteps()}`;
-  if (m === 'today' && d) { const st = d.status || {}, c = st.cfg || {};
-    // Bonus time only raises the daily limit: during a schedule or a Lock it opens nothing, so offer Mod Bebas.
-    const sc = activeSched(st), lk = devState(d).locked;
-    const nowBox = bonusOpens(d) ? `<div class="info" style="font-size:14px;line-height:1.55;background:#1E1B4B;color:#fff;border:0">${sc ? '🌙 <b>' + esc(schName(sc)) + '</b> sedang aktif hingga ' + jamS(sc.end) : '🔒 Peranti <b>sedang dikunci</b>'}.<br>Masa yang ditambah <b style="color:#FBBF24">terus membuka app sekarang</b> untuk tempoh itu (kecuali app Disekat), kemudian ${sc ? 'jadual' : 'Kunci'} berkuat kuasa semula.</div>` : '';
-    inner = c.entOn === false
-      ? `${nowBox}<h2>Masa hari ini · ${esc(d.name)}</h2><div class="info" style="font-size:14px">Had sehari OFF untuk peranti ini, jadi tiada had masa hari ini.</div><button class="cta" data-lon>Hidupkan had sehari</button>`
-      : `${nowBox}<h2 style="text-align:center">${bonusOpens(d) ? 'Beri masa sekarang' : 'Ubah had hari ini'}</h2><p style="margin:0;text-align:center;color:#475569;font-size:14px">${esc(d.name)} · had ${fmt(st.limitMin || 0)} · sudah guna ${fmt(st.usedMin || 0)}</p>
-      <div class="wheelbox">${wheel()}<p id="wnote" style="margin:0;text-align:center;font-size:14px;color:#475569">${wheelNote()}</p><button class="cta" data-tdone>Guna</button></div>
-      <button class="li" style="border-radius:18px;background:#fff" data-modal="week"><span class="fl-ic">${ico('cal', '#4338CA', 20)}</span><span class="t"><b>Tetapkan had ikut hari dalam seminggu</b></span>${ico('chev', '#94A3B8', 18)}</button>`; }
+  // Bonus for one device: opens it now for that long in every case (Kunci, jadual), then what was there comes back.
+  if (m === 'today' && d) { const left = bonusLeft(d);
+    inner = `<h2>Bonus · ${esc(d.name)}</h2><p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Peranti <b>terus dibuka sekarang</b> untuk tempoh yang dipilih, walaupun sedang dikunci atau dalam waktu jadual. App Disekat kekal tertutup. Selepas Bonus tamat, peranti kembali seperti sebelumnya.</p>
+      ${left ? `<div class="info" style="font-size:14px">Bonus sedang berjalan, baki <b>${fmt(left)}</b>. Bonus baharu akan <b>ditambah</b> pada baki ini.</div>` : ''}
+      <div class="wheelbox">${wheel(IOS_BONUS)}<button class="cta" style="background:#D97706" data-tdone>Beri bonus</button></div>`; }
   if (m === 'week' && d) { const c = d.status?.cfg || {};
     if (!S.wk) { S.wk = Array.isArray(c.wk) && c.wk.length === 7 ? [...c.wk] : Array(7).fill(c.lim ?? 60); S.wkMode = null; S.wkWe = null; S.wkPick = null; }
     inner = `<h2>Jadual mingguan</h2><p style="margin:0;color:#475569;font-size:14px">${esc(d.name)} · had masa skrin untuk setiap hari</p>
@@ -1800,13 +1819,13 @@ function modalView() {
       <button class="cta stick" data-wadone>Simpan &amp; hantar ke ${sel.length} peranti</button>
       <span class="sub" style="text-align:center">App Disekat dan Dibenarkan setiap peranti tidak berubah.</span>`; }
   if (m === 'extraall') { const n = selected().length; inner = `<h2>Bonus · ${n} peranti</h2>
-    <p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Bonus <b>terus membuka</b> setiap peranti yang dipilih untuk tempoh itu, walaupun sedang dikunci, dalam waktu jadual atau had harian telah tamat. Hari ini sahaja; selepas itu peraturan biasa berjalan semula.</p>
-    <div class="wheelbox">${wheel()}<button class="cta" data-wapply>Guna pada ${n} peranti</button></div><span class="sub">App Disekat kekal tertutup. Pilih nilai tolak (−) untuk kurangkan masa hari ini.</span>`; }
+    <p style="margin:0;color:#475569;font-size:14px;line-height:1.5">Bonus <b>terus membuka</b> setiap peranti yang dipilih untuk tempoh itu, walaupun sedang dikunci atau dalam waktu jadual. Peranti yang sedang dalam Bonus mendapat tambahan pada bakinya. Selepas Bonus tamat, peranti kembali seperti sebelumnya.</p>
+    <div class="wheelbox">${wheel(IOS_BONUS)}<button class="cta" style="background:#D97706" data-wapply>Beri bonus kepada ${n} peranti</button></div><span class="sub">App Disekat kekal tertutup.</span>`; }
   // Buka kunci for the selected devices, with the same time left today for all of them (or no daily limit today).
   if (m === 'unlockall') { const n = selected().length; inner = `<h2>Buka kunci · ${n} peranti</h2>
-    <p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selected().map((x) => esc(x.name)).join(', ')}</b>. Kunci dibuka sekarang. Pilih <b>baki masa skrin hari ini</b>, sama untuk semua peranti dipilih. Bila baki habis, app ditutup (Had harian telah tamat).</p>
-    <div class="wheelbox">${wheel(IOS_BONUS, (v) => 'Baki ' + lockLabel(v))}<button class="cta" data-uapply>Buka kunci</button></div>
-    <button class="cta" style="background:#fff;color:#1E1B4B;border:1.5px solid #C7D2FE" data-unolimit>Buka kunci · tiada had harian hari ini</button>
+    <p style="margin:0;color:#475569;font-size:14px;line-height:1.5"><b>${selected().map((x) => esc(x.name)).join(', ')}</b>. Kunci dibuka sekarang. Pilih <b>berapa lama</b>, sama untuk semua peranti dipilih. Bila masa tamat, peranti <b>dikunci semula</b> sehingga anda membukanya.</p>
+    <div class="wheelbox">${wheel(IOS_BONUS, (v) => 'Buka ' + lockLabel(v))}<button class="cta" data-uapply>Buka kunci</button></div>
+    <button class="cta" style="background:#fff;color:#1E1B4B;border:1.5px solid #C7D2FE" data-unolimit>Buka kunci terus (tanpa had masa)</button>
     <span class="sub">Panggilan, SMS dan app Dibenarkan sentiasa boleh digunakan. App Disekat dan jadual kekal seperti biasa.</span>`; }
   if (m === 'all') { const sel = selected(), ds = S.devices, off = sel.length ? '' : ' disabled';
     const mode = (attr, icon, color, bg, title, sub) => `<button class="am-mode" ${attr}${off}><span class="am-mi" style="background:${bg}">${ico(icon, color, 22)}</span><b>${title}</b><small>${sub}</small></button>`;
@@ -1820,7 +1839,7 @@ function modalView() {
     <b class="am-h">Mod peranti</b>
     <div class="am-modes">
       ${mode('data-modal="lockall"', 'lock', '#fff', '#1E1B4B', 'Kunci', 'peranti dikunci')}
-      ${mode('data-cmdall="normal"', 'set', '#fff', '#4F46E5', 'Ikut peraturan', 'had &amp; jadual')}
+      ${mode('data-cmdall="normal"', 'set', '#fff', '#4F46E5', 'Ikut peraturan', 'jadual &amp; app')}
       ${mode('data-modal="extraall"', 'time', '#fff', '#D97706', 'Bonus', 'buka sekarang')}
     </div>
     ${(() => {
@@ -1833,11 +1852,9 @@ function modalView() {
     <div class="list" style="border:1px solid #EEF0F6">
       ${row('data-sched="all"', 'cal', 'Jadual', 'Waktu tidur, sekolah, belajar')}
       ${row('data-rulesall', 'apps', 'App', 'Sekat atau benarkan app')}
-      ${row('data-modal="limitsall"', 'hour', 'Had masa', 'Had sehari dan jadual mingguan')}
       ${row('data-modal="ytrall"', 'web', 'Mod Terhad YouTube', 'Tutup, Sederhana atau Ketat', '#64748B')}
       ${row('data-modal="kwall"', 'ban', 'Kata kunci disekat', kwN ? kwN + ' perkataan disekat' : 'Tiada · contoh: ultraman', '#7C3AED')}
       ${row('data-modal="weball"', 'web', 'Penapis web', 'ON · laman dewasa disekat', '#15803D')}
-      ${row('data-modal="netall"', 'web', 'Internet', 'Matikan atau hidupkan internet', '#15803D')}
       ${row('data-updall', 'down', 'Kemas kini aplikasi', sel.some(outdated) ? sel.filter(outdated).length + ' peranti guna versi lama · tekan untuk minta kemas kini' : 'Minta peranti dipilih semak kemas kini', sel.some(outdated) ? '#B45309' : '#64748B')}
       ${row('data-modal="ringall"', 'ring', 'Bunyikan peranti', 'Bunyi kuat 5 minit untuk cari peranti, walaupun dalam mod senyap', '#0891B2')}
 
@@ -1868,10 +1885,9 @@ function modalView() {
     <div class="field"><label for="unlockat">Atau buka pada jam</label><input id="unlockat" type="time"><small>Peranti kekal dikunci dan dibuka sendiri pada jam ini (hari ini, atau esok jika jam itu sudah lepas).</small></div>
     <button class="cta" style="background:#EEF2FF;color:#3730A3" data-unlockat>Tetapkan jam buka kunci</button>`);
   // One Kunci sheet with two kinds: ordinary Kunci, or Kunci penuh (dark screen, every app and the internet off).
-  const full = S.lockKind === 'penuh';
-  const kinds = (show) => show ? `<div class="pk-segs" role="radiogroup" aria-label="Jenis kunci">
-      <button class="pk-seg k${full ? '' : ' on'}" role="radio" aria-checked="${!full}" data-lockkind="biasa">${ico('lock', full ? '#1E1B4B' : '#fff', 18)}Kunci biasa</button>
-      <button class="pk-seg k${full ? ' on' : ''}" role="radio" aria-checked="${full}" data-lockkind="penuh">${ico('ban', full ? '#fff' : '#1E1B4B', 18)}Kunci penuh</button></div>` : '';
+  // One kind of lock only (Kunci penuh is no longer offered).
+  const full = false;
+  const kinds = () => '';
   const fullTxt = 'Skrin gelap. Semua app (termasuk app Dibenarkan) dan internet ditutup. Panggilan dan SMS masih boleh. Hanya dibuka oleh penjaga melalui dashboard (butang Buka kunci), atau secara automatik selepas tempoh yang dipilih. PIN di peranti dan Bonus tidak membukanya.';
   if (m === 'lock') inner = `<h2>Kunci ${esc(d?.name)}</h2>${kinds(!isPC(d))}<p style="margin:0;color:#475569;font-size:14px;line-height:1.5">${full && !isPC(d) ? fullTxt : lockTxt}</p>`
     + (full && !isPC(d) ? lockAtFor(true) + lockOpts('data-hard', ` data-id="${d?.id}"`) : lockAt + lockOpts('data-lock'));
@@ -1935,6 +1951,7 @@ function render() {
   const nav = $('#nav');
   if (S.reset) { nav.hidden = true; $('#view').innerHTML = resetView(); lastHtml = ''; return; }
   if (S.user === null) { nav.hidden = true; $('#view').innerHTML = authView(); lastHtml = ''; return; }
+  if (S.family && !S.family.simpleV1 && S.devices.length) setTimeout(migrateSimple, 0);
   if (S.loadErr && S.family === null) {
     nav.hidden = true;
     $('#view').innerHTML = `<div class="authwrap"><div class="logo"><i>${shield}</i><span>Perisai<em>Kids</em></span></div><div class="err">${esc(S.loadErr)}</div>
@@ -2142,36 +2159,29 @@ document.addEventListener('click', async (e) => {
   if ('lon' in d && S.kid) { const c = S.devices.find((x) => x.id === S.kid)?.status?.cfg || {}; const on = c.entOn === false; S.modal = null;
     if (c) c.entOn = on; render(); return sendRules(S.kid, { entOn: on }, on ? '✓ Had sehari ON dan dihantar ke peranti' : '✓ Had sehari OFF dan dihantar ke peranti'); }
   if (d.tstep) { S.td = Math.max(0, Math.min(720, (S.td || 0) + +d.tstep)); return render(); }
-  if ('tdone' in d && S.kid) { const dv = S.devices.find((x) => x.id === S.kid), st = dv?.status || {}; const v = S.wv || 0, add = bonusMin(dv, v), nl = Math.max(0, (st.limitMin || 0) + add); S.modal = null; S.wv = null; render();
-    if (bonusLeft(dv)) { const [k, val] = bonusPlan(dv, v); return sendCmd(S.kid, k, val, `✓ ${wLabel(v)}: baki bonus kini ${fmt(Math.max(0, bonusLeft(dv) + v))}`); }
-    if (v > 0 && bonusOpens(dv)) return sendCmd(S.kid, 'pause', { min: v, keep: true }, `✓ ${wLabel(v)}: app dibuka sekarang selama ${fmt(v)}, kemudian ditutup semula`);
-    return sendCmd(S.kid, 'extra', { min: add, ...(v > 0 ? { fromNow: v } : {}), day: new Date().toISOString().slice(0, 10) }, add !== v ? `✓ App dibuka sekarang selama ${fmt(v)} · had hari ini jadi ${fmt(nl)}` : `✓ ${wLabel(v)} · had hari ini jadi ${fmt(nl)}`); }
+  if ('tdone' in d && S.kid) { const dv = S.devices.find((x) => x.id === S.kid); const v = IOS_BONUS.includes(S.wv) ? S.wv : 30, left = bonusLeft(dv); S.modal = null; S.wv = null; render();
+    const [k, val] = bonusPlan(dv, v);
+    return sendCmd(S.kid, k, val, left ? `✓ Bonus ditambah ${fmt(v)} · baki kini ${fmt(left + v)}` : `✓ Bonus ${fmt(v)}: ${dv?.name || 'peranti'} dibuka sekarang hingga ${jam(Date.now() + v * 60000)}`); }
   if ('uapply' in d || 'unolimit' in d) {
-    // v minutes left today for every selected device, or -1 = no daily limit for the rest of today.
-    const v = 'unolimit' in d ? -1 : (S.wv || 15), sel = selected(), at = Date.now(), day = new Date().toISOString().slice(0, 10);
-    const mid = new Date(); mid.setHours(24, 0, 0, 0);
-    const left = v > 0 ? v : Math.ceil((mid - at) / 60000);
+    // Open every selected device now, for v minutes (then locked again until opened), or for good (-1).
+    const v = 'unolimit' in d ? -1 : (IOS_BONUS.includes(S.wv) ? S.wv : 30), sel = selected(), at = Date.now();
     S.modal = null; S.wv = null; render();
     try {
       const b = writeBatch(db), skip = [];
       sel.forEach((x) => {
         const ch = { 'cmd.lock': { min: 0, n: nonce(), at } };
         if (x.status?.hard) ch['cmd.hard'] = { on: false, n: nonce(), at };
-        // Today's limit becomes "used so far + v", so the time left is exactly v whatever was left before.
-        const lim = x.status?.limitMin || 0, used = x.status?.usedMin || 0;
-        if (lim > 0) ch['cmd.extra'] = { min: used + left - lim, day, n: nonce(), at };
-        // No daily limit on this device: it closes again at the same time as the others (locked until you open it).
-        else if (v > 0) { if (lockAtOk(x)) ch['cmd.lock'] = { min: -1, from: at + v * 60000, n: nonce(), at }; else skip.push(x.name); }
+        if (v > 0) { if (lockAtOk(x)) ch['cmd.lock'] = { min: -1, from: at + v * 60000, n: nonce(), at }; else skip.push(x.name); }
         b.update(devRef(x.id), ch);
       });
       await b.commit(); wake(sel.map((x) => x.id));
-      toast(`🔓 Kunci dibuka · ${sel.length} peranti · ` + (v > 0 ? `baki ${lockLabel(v)} (hingga ${jam(at + v * 60000)})` : 'tiada had harian hari ini')
-        + (skip.length ? `. ${skip.join(', ')}: tiada had harian dan versi app lama, jadi dibuka tanpa had.` : '') + offNote(sel.map((x) => x.id)));
+      toast(`🔓 Kunci dibuka · ${sel.length} peranti` + (v > 0 ? ` · dikunci semula pada ${jam(at + v * 60000)}` : '')
+        + (skip.length ? `. ${skip.join(', ')}: versi app lama, jadi dibuka tanpa dikunci semula.` : '') + offNote(sel.map((x) => x.id)));
     } catch (err) { toast(errMsg(err)); }
     return; }
-  if ('wapply' in d) { const v = S.wv || 0, ds = selected(), n = ds.length; S.modal = null; S.wv = null; render();
+  if ('wapply' in d) { const v = IOS_BONUS.includes(S.wv) ? S.wv : 30, ds = selected(), n = ds.length; S.modal = null; S.wv = null; render();
     if (!n) return toast('Tandakan sekurang-kurangnya satu peranti');
-    // Phones in a schedule or locked get the minutes as Mod Bebas now; the others get bonus on today's limit.
+    // Every selected device opens now for v minutes (added to a bonus already running).
     try {
       const b = writeBatch(db), at = Date.now(), day = new Date().toISOString().slice(0, 10);
       let opened = 0;
