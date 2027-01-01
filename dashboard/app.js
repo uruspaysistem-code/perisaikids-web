@@ -2174,6 +2174,8 @@ document.addEventListener('click', async (e) => {
         const ch = { 'cmd.lock': { min: 0, n: nonce(), at } };
         if (x.status?.hard) ch['cmd.hard'] = { on: false, n: nonce(), at };
         if (v > 0) { if (lockAtOk(x)) ch['cmd.lock'] = { min: -1, from: at + v * 60000, n: nonce(), at }; else skip.push(x.name); }
+        // A Bonus still running would show as "baki" and hold its own end time: it ends, unless a schedule is on now.
+        if (bonusLeft(x) && !activeSched(x.status || {})) ch['cmd.pause'] = { min: 0, n: nonce(), at };
         b.update(devRef(x.id), ch);
       });
       await b.commit(); wake(sel.map((x) => x.id));
@@ -2322,8 +2324,12 @@ document.addEventListener('click', async (e) => {
     S.kid = d.id;
     if (d.quick === 'unlock') { if (S.modal === 'unlock') { S.modal = null; render(); }
       // Buka kunci opens a Kunci penuh too.
-      if (S.devices.find((x) => x.id === d.id)?.status?.hard) sendCmd(d.id, 'hard', { on: false }, '🔓 Kunci penuh dibuka');
-      return sendCmd(d.id, 'lock', { min: 0 }, 'Kunci peranti dibuka'); }
+      const dv = S.devices.find((x) => x.id === d.id);
+      if (dv?.status?.hard) sendCmd(d.id, 'hard', { on: false }, '🔓 Kunci penuh dibuka');
+      // Open for good: a Bonus still running has nothing left to open, so it ends too (no "baki" left behind),
+      // unless a schedule is on now (then the Bonus is what keeps the device open).
+      const endBonus = bonusLeft(dv) && !activeSched(dv?.status || {});
+      return sendCmd(d.id, 'lock', { min: 0 }, 'Kunci peranti dibuka', endBonus ? { pause: { min: 0 } } : {}); }
     if (d.quick === 'normal') {
       const at = Date.now();
       try {
