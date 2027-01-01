@@ -1344,6 +1344,7 @@ function kid() {
     st.netCutUntil > Date.now() && ['#FEE2E2', '#991B1B', `🚫 <b>Internet dimatikan ${st.netCutUntil > Date.now() + 365 * 864e5 ? 'sehingga anda ON semula' : 'hingga ' + t(st.netCutUntil)}</b>${st.netCutBy === 'parent' ? ' oleh anda' : ' kerana terlalu banyak cubaan buka app yang ditutup'}. Panggilan &amp; SMS biasa masih boleh.${(st.missing || []).includes('web') ? '<br><br>⚠️ <b>Tetapi penapis web (VPN) OFF di peranti ini</b>, jadi internet belum benar-benar terputus. Mulai v1.0.101, semua app yang guna internet ditutup sehingga penapis web dihidupkan semula.' : ''}<button class="fl-btn" style="margin-top:10px;width:100%;background:#DC2626;color:#fff" data-quick="netcutend" data-id="${d.id}">Hidupkan internet sekarang</button>`],
     guardOff(d) && ['#FEE2E2', '#991B1B', '⚠️ <b>Perlindungan dimatikan.</b> App tidak disekat sekarang. Ambil peranti anak, buka PerisaiKids dan tekan item yang merah (Kebolehcapaian). Peranti ini disemak setiap 15 minit.'],
     st.protected === false && !guardOff(d) && ['#FEF3C7', '#92400E', esc(missingText(st))],
+    st.battOk === false && ['#FEF3C7', '#92400E', '🔋 <b>Penjimat bateri aktif untuk PerisaiKids.</b> Arahan dari dashboard mungkin lewat sampai. Di telefon anak: <b>Tetapan › Bateri › PerisaiKids › Tiada had</b> (atau Unrestricted).'],
   ].filter(Boolean);
   const week = Array.isArray(st.week) ? st.week.slice(-7) : [];
   const wmax = Math.max(lim, ...week.map((w) => w.min || 0), 1);
