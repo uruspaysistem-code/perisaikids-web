@@ -39,7 +39,10 @@ const WEB_FOREVER = 100000; // minutes: phone keeps the filter OFF until Web ON 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (m) => (m >= 60 ? Math.floor(m / 60) + 'j' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') + 'm' : '') : (m || 0) + 'm');
 const nonce = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), Math.min(6500, 2200 + t.length * 45)); }
+function toast(t) {
+  // The first line shown after a command to several devices names it on the Status arahan card.
+  if (S.track && !S.track.label && Date.now() - S.track.t < 4000) { S.track.label = t.split(' · ')[0].replace(/^[✓🔓🔒]\s*/u, '').slice(0, 80); saveTrack(); setTimeout(render, 0); }
+  const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), Math.min(6500, 2200 + t.length * 45)); }
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 
 // Same as the Android app: PBKDF2-HMAC-SHA256, 20 000 iterations, 256-bit, 16-byte salt, Base64.
@@ -756,6 +759,11 @@ const devRef = (id) => doc(db, 'families', S.user.uid, 'devices', id);
 // Push wake-up: tells the chosen phones to fetch their commands now, even with the screen off.
 const PUSH_URL = 'https://script.google.com/macros/s/AKfycbxY7PM4VKJvPbXEq3djdMnsjtaVrgmT4u8TCVCADQJi2ZRjq5X8qbUoiau-H1-B0HHr/exec';
 function wake(ids) {
+  // A command to several devices at once: follow which ones get it (Status arahan card).
+  if (ids.length > 1) { S.track = { ids: [...ids], since: Date.now() - 20000, t: Date.now(), label: '', ok: [] }; saveTrack(); }
+  pushWake(ids);
+}
+function pushWake(ids) {
   const t = ids.map((id) => S.devices.find((x) => x.id === id)?.status?.fcm).filter(Boolean);
   if (!PUSH_URL || !t.length) return;
   fetch(PUSH_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ t }) }).catch(() => {});
@@ -805,6 +813,54 @@ async function sendCmdAll(key, value, msg) {
       ? { ['cmd.' + key]: v, 'cmd.netcut': { stop: true, n: nonce(), at: v.at } } : { ['cmd.' + key]: v }));
     await b.commit(); wake(ds.map((d) => d.id)); toast(msg + offNote(ds.map((d) => d.id)));
   } catch (e) { toast(errMsg(e)); }
+}
+
+// ---- Connection and command delivery ----
+function agoTxt(ms) { const m = Math.round(ms / 60000); return m < 1 ? 'baru sahaja' : m < 60 ? m + ' minit lalu' : m < 1440 ? Math.round(m / 60) + ' jam lalu' : Math.round(m / 1440) + ' hari lalu'; }
+// Green = reachable now, amber = quiet for a while (screen off, battery saver), red = offline.
+function conn(d) {
+  const { seen } = devState(d), age = seen ? Date.now() - seen : Infinity;
+  if (age < ONLINE_MS) return ['on', 'Dalam talian'];
+  if (age < 3 * 3600000) return ['late', 'Lewat · dilihat ' + agoTxt(age)];
+  return ['off', seen ? 'Luar talian · dilihat ' + agoTxt(age) : 'Belum pernah bersambung'];
+}
+const connDot = (d) => { const [c, t] = conn(d); return `<i class="cdot ${c}" role="img" aria-label="${t}" title="${t}"></i>`; };
+const ACKED = ['lock', 'pause', 'web'];
+// Has this device applied the commands sent since `since`? Phones report exactly which lock/pause/web command they
+// applied (ack); for the rest (and older apps), a report from the phone after the command was sent.
+function trackState(d, since) {
+  const cmds = Object.entries(d.cmd || {}).filter(([, c]) => c && c.at >= since);
+  const st = d.status || {}, ack = st.ack || null, { seen } = devState(d);
+  const done = cmds.length && cmds.every(([k, c]) => (ack && ACKED.includes(k) && k in ack ? ack[k] === c.n : seen >= c.at));
+  return done ? 'ok' : conn(d)[0] === 'on' ? 'wait' : 'off';
+}
+function saveTrack() { try { S.track ? localStorage.setItem('pk_track', JSON.stringify(S.track)) : localStorage.removeItem('pk_track'); } catch {} }
+function trackCard() {
+  if (S.track === undefined) { try { S.track = JSON.parse(localStorage.getItem('pk_track') || 'null'); } catch { S.track = null; } }
+  const t = S.track;
+  if (!t) return '';
+  if (Date.now() - t.t > 24 * 3600000) { S.track = null; saveTrack(); return ''; }
+  const rows = t.ids.map((id) => S.devices.find((x) => x.id === id)).filter(Boolean).map((d) => [d, trackState(d, t.since)]);
+  if (!rows.length) return '';
+  // A device that was waiting has it now: say so (not for the ones that answer within the first minute).
+  rows.forEach(([d, s]) => {
+    if (s !== 'ok' || t.ok.includes(d.id)) return;
+    t.ok.push(d.id);
+    if (Date.now() - t.t > 60000) setTimeout(() => toast(`✅ ${d.name}: arahan sudah sampai`), 0);
+  });
+  saveTrack();
+  const n = rows.filter(([, s]) => s === 'ok').length, label = esc(t.label || 'Arahan');
+  if (n === rows.length) {
+    if (Date.now() - t.t > 10 * 60000) { S.track = null; saveTrack(); return ''; }
+    return `<div class="trk all"><span>✅ <b>${label}</b> sampai ke semua ${n} peranti</span><button class="link" data-trackclose aria-label="Tutup status arahan">Tutup</button></div>`;
+  }
+  const txt = { ok: '✅ Sampai', wait: '⏳ Menunggu pengesahan' };
+  const off = rows.filter(([, s]) => s === 'off');
+  return `<div class="trk" aria-live="polite">
+    <div class="trk-h"><span><b>Status arahan:</b> ${label}</span><span class="trk-n">${n}/${rows.length} sampai</span></div>
+    ${rows.map(([d, s]) => `<div class="trk-r">${connDot(d)}<b>${esc(d.name)}</b><span class="${s}">${s === 'off' ? '📴 ' + conn(d)[1] + ' · berkuat kuasa bila bersambung' : txt[s]}</span></div>`).join('')}
+    ${off.length ? '<p class="trk-tip">Peranti luar talian akan menerima arahan sebaik ada internet. Kalau kerap berlaku, di telefon itu tetapkan <b>Bateri › PerisaiKids › Tiada had</b>.</p>' : ''}
+    <div class="trk-b"><button class="link" data-trackretry>Cuba semula</button><button class="link" data-trackclose>Tutup</button></div></div>`;
 }
 
 // Rotating family PIN (like an authenticator app): dashboard and phones work out the same 4 digits from a shared key
@@ -1221,12 +1277,13 @@ function home() {
     ${S.pickOpen && all.length ? `<div class="pk-list" role="listbox" aria-label="Pilih anak">
       ${opt('all', String(all.length + iph.length), 'Semua peranti', (all.length + iph.length) + ' peranti', !cur)}
       ${iph.length ? '<span class="pk-grp">ANDROID &amp; PC</span>' : ''}
-      ${all.map((d) => opt(d.id, esc((d.name || '?')[0].toUpperCase()), esc(d.name) + bat(d), esc(pickSub(d)), cur === d)).join('')}
+      ${all.map((d) => opt(d.id, esc((d.name || '?')[0].toUpperCase()), connDot(d) + esc(d.name) + bat(d), esc(pickSub(d)), cur === d)).join('')}
       ${[['IPHONE', iph.filter((p) => !isTv(p))], ['TV', iph.filter(isTv)]].map(([g, list]) => list.length ? `<span class="pk-grp">${g}</span>${list.map((p) => `<button class="pk-opt" data-ios="${p.id}"><span class="av">${esc((p.name || '?')[0].toUpperCase())}</span><span class="grow"><b>${esc(p.name || devWord(p))}</b><small>${esc(iosOff(p) ? 'Dikunci' : iosBonus(p) ? 'Bonus hingga ' + jam(p.bonusUntil) : 'Ikut peraturan')}</small></span>${ico('chev', '#8B84A8', 18)}</button>`).join('')}` : '').join('')}</div>` : ''}
     ${ds.length ? `<div class="stats"><div><b>${ok}</b><span>Dilindungi</span></div><div><b>${warn}</b><span>Perlu perhatian</span></div><div><b>${fmt(cur ? total : Math.round(total / Math.max(1, ds.filter((x) => x.status).length)))}</b><span>${cur ? 'Masa skrin hari ini' : 'Purata masa skrin setiap peranti'}</span></div></div>` : ''}
   </div>
     <div class="body pk-body">
     ${trialBanner()}
+    ${trackCard()}
     ${installCard()}
     ${ds.length ? '' : `<div class="empty" style="align-items:stretch;text-align:left;gap:14px">${stepHead(3, 'Pasang di peranti anak', '')}<b style="font-size:19px">Pasang PerisaiKids di peranti anak</b>${installSteps()}</div>`}
     ${ds.map((d, i) => {
@@ -1756,10 +1813,10 @@ function modalView() {
     // Same rows, icons and order as one device's TETAPAN list.
     const row = (attr, icon, title, sub, color) => `<button class="li" ${attr}${off}><span class="fl-ic">${ico(icon, color || '#4338CA', 20)}</span><span class="t"><b>${title}</b><span>${sub}</span></span>${ico('chev', '#94A3B8', 18)}</button>`;
     const kwN = new Set(sel.flatMap((x) => kwList(x))).size;
-    inner = `<h2>Semua peranti</h2>
+    inner = `<h2>Semua peranti</h2>${trackCard()}
     <div class="card" style="gap:10px;padding:14px;background:#F8FAFC;box-shadow:none;border:1px solid #EEF0F6">
       <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">${sel.length} daripada ${ds.length} peranti dipilih</b><button class="link" style="min-height:32px;font-size:13px;padding:0" data-selall>${sel.length === ds.length ? 'Kosongkan' : 'Pilih semua'}</button></div>
-      <div class="sch-chips">${ds.map((x) => `<button aria-pressed="${sel.includes(x)}" data-sel="${x.id}">${sel.includes(x) ? '✓ ' : ''}${esc(x.name)}</button>`).join('')}</div></div>
+      <div class="sch-chips">${ds.map((x) => `<button aria-pressed="${sel.includes(x)}" data-sel="${x.id}">${sel.includes(x) ? '✓ ' : ''}${connDot(x)}${esc(x.name)}</button>`).join('')}</div></div>
     <b class="am-h">Mod peranti</b>
     <div class="am-modes">
       ${mode('data-modal="lockall"', 'lock', '#fff', '#1E1B4B', 'Kunci', 'peranti dikunci')}
@@ -2276,6 +2333,12 @@ document.addEventListener('click', async (e) => {
   if (d.modal) { S.lockKind = null; if (d.modal === 'today' || d.modal === 'extraall') S.wv = null; if (d.modal === 'week') S.wk = null; if (d.modal === 'limitsall') S.wkAll = null; S.modal = d.modal; render(); if (d.modal !== 'lockall') setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
   if (d.act) { S.actKid = d.act; return render(); }
   if (d.sel) { const ids = selected().map((x) => x.id); S.sel = ids.includes(d.sel) ? ids.filter((x) => x !== d.sel) : [...ids, d.sel]; saveSel(); return render(); }
+  if ('trackclose' in d) { S.track = null; saveTrack(); return render(); }
+  if ('trackretry' in d) {
+    const t = S.track, left = t ? t.ids.filter((id) => { const x = S.devices.find((y) => y.id === id); return x && trackState(x, t.since) !== 'ok'; }) : [];
+    pushWake(left);
+    return toast(left.length ? `Isyarat dihantar semula ke ${left.length} peranti. Peranti luar talian akan menerima arahan bila ada internet.` : 'Semua peranti sudah menerima arahan');
+  }
   if ('selall' in d) { S.sel = selected().length === S.devices.length ? [] : null; saveSel(); return render(); }
   if ('install' in d) {
     if (installEvt) { installEvt.prompt(); const c = await installEvt.userChoice.catch(() => null); installEvt = null; if (c?.outcome !== 'accepted') render(); return; }

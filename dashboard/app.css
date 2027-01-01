@@ -371,3 +371,17 @@ body:has(.fab) main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 .sheet-x:active{background:#E2E8F0}
 .sheet h2{padding-right:48px}
 .pk-grp{display:block;font-size:11.5px;font-weight:800;letter-spacing:.6px;color:#7C74A0;padding:10px 12px 4px}
+
+/* Connection dot and Status arahan card */
+.cdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px;flex:none}
+.cdot.on{background:#16A34A}.cdot.late{background:#F59E0B}.cdot.off{background:#DC2626}
+.trk{background:#fff;border:1.5px solid #C7D2FE;border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.trk.all{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;border-color:#BBF7D0;background:#F0FDF4;font-size:14px;color:#14532D}
+.trk-h{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:#1E1B4B}
+.trk-n{font-weight:700;color:#4338CA;white-space:nowrap}
+.trk-r{display:flex;align-items:center;gap:6px;font-size:14px;padding:6px 0;border-top:1px solid #F1F5F9;flex-wrap:wrap}
+.trk-r b{color:#1E1B4B;margin-right:auto}
+.trk-r .ok{color:#15803D}.trk-r .wait{color:#B45309}.trk-r .off{color:#B91C1C;font-size:13px}
+.trk-tip{margin:2px 0 0;font-size:12.5px;color:#64748B;line-height:1.45}
+.trk-b{display:flex;justify-content:flex-end;gap:18px}
+.trk-b .link,.trk.all .link{min-height:36px;font-size:14px;padding:0}
