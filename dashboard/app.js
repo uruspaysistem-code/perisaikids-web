@@ -1024,6 +1024,21 @@ function iosCard(p) {
     : 'Internet dibenarkan kecuali app yang disekat';
   const color = off ? '#1E1B4B' : bonus ? '#B45309' : '#4338CA';
   const btn = (mode, ic, txt, on) => `<button class="fl-btn${on ? ' on' : ''}" data-iosmode="${mode}" data-iosid="${p.id}">${ico(ic, on ? '#fff' : '#3730A3', 18)}${txt}</button>`;
+  // Same short card as the Android and PC devices on the home list.
+  const cbtn = (mode, ic, txt, on) => `<button class="cc-btn${on ? ' on' : ''}" data-iosmode="${mode}" data-iosid="${p.id}">${ico(ic, on ? '#fff' : '#3730A3', 16)}${txt}</button>`;
+  const sw = seenWarn(p) ? (isTv(p) ? 'TV tiada sambungan' : 'Profil belum aktif') : '';
+  const [cdot, ctxt] = sw ? ['off', sw] : ['on', devWord(p)];
+  return `<div class="cc s-${k}">
+    <button class="cc-main" data-ios="${p.id}" aria-label="${esc(p.name || devWord(p))}: ${esc(label)}">
+      <span class="cc-ic">${ico(isTv(p) ? 'tv' : 'phone', '#334155', 22)}<i class="cdot ${cdot}" role="img" aria-label="${esc(ctxt)}" title="${esc(ctxt)}"></i></span>
+      <span class="cc-txt"><b>${esc(p.name || devWord(p))} <small class="cc-bat">${devWord(p)}</small></b>
+        <small class="cc-st">${icon} ${esc(label)}${apps.length ? ' · ' + apps.length + ' app disekat' : ''}</small>
+        ${sw ? `<small class="cc-warn">● ${esc(sw)}</small>` : ''}</span>
+    </button>
+    <div class="cc-act">${off ? cbtn('normal', 'unlock', 'Buka kunci', true) : cbtn('lock', 'lock', 'Kunci', false)}
+      ${bonus ? cbtn('normal', 'check', 'Tamatkan bonus', true) : cbtn('bonus', 'time', 'Bonus', false)}</div>
+  </div>`;
+  // eslint-disable-next-line no-unreachable
   return `<div class="fl-card s-${k}"><div class="fl-st s-${k}"><span>${icon}</span><b>${esc(label)}</b><em>${word}</em></div>
     <button class="fl-use" data-ios="${p.id}"><div class="grow"><b>${apps.length}</b><span>App disekat</span></div>
       <div class="fl-apps">${apps.slice(0, 3).map((a) => `<i title="${esc(iosName(a))}">${esc(iosName(a)[0])}</i>`).join('')}</div></button>
