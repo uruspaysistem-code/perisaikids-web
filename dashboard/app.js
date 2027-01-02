@@ -730,7 +730,11 @@ function listen(uid) {
     if (first && S.family.pin && !S.pinSynced) { S.pinSynced = true; setDoc(doc(db, 'families', uid, 'meta', 'lock'), { pinShow: S.family.pin }, { merge: true }).catch(() => {}); } },
     (e) => { S.loadErr = errMsg(e); render(); }));
   unsubs.push(onSnapshot(collection(db, 'families', uid, 'devices'), (s) => {
-    S.devices = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.pairedAt?.toMillis?.() || 0) - (b.pairedAt?.toMillis?.() || 0));
+    const docs = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    // A phone disconnected on the device itself (PerisaiKids v1.0.132+) leaves the list by itself: removed here.
+    docs.filter((x) => x.status?.unpaired).forEach((x) => { if (!S.unpairGone?.[x.id]) { (S.unpairGone ||= {})[x.id] = 1; deleteDoc(devRef(x.id)).then(() => toast(`${x.name || 'Peranti'} telah diputuskan di peranti itu dan dibuang dari senarai`)).catch(() => {}); } });
+    S.devices = docs.filter((x) => !x.status?.unpaired).sort((a, b) => (a.pairedAt?.toMillis?.() || 0) - (b.pairedAt?.toMillis?.() || 0));
+    if (S.kid && S.kid !== 'all' && !S.devices.some((x) => x.id === S.kid) && S.unpairGone?.[S.kid]) { S.kid = null; S.tab = 'home'; }
     // "Minta masa tambahan" e-mails go to the address on the device record (only the parent can write it).
     const em = (S.user?.email || '').toLowerCase();
     if (em) S.devices.filter((x) => x.pe !== em).forEach((x) => updateDoc(devRef(x.id), { pe: em }).catch(() => {}));
