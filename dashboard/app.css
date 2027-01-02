@@ -406,3 +406,22 @@ body:has(.fab) main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 .add-note{color:#64748B;font-size:12.5px;text-align:center}
 a.cta.add-wa{display:flex;align-items:center;justify-content:center;text-decoration:none;background:#16A34A}
 .cta.add-alt,a.cta.add-alt{display:flex;align-items:center;justify-content:center;text-decoration:none;background:#EEF2FF;color:#3730A3}
+
+/* Compact device cards (home, Semua peranti) */
+.cc{background:#fff;border-radius:20px;border:1.5px solid #E2E8F0;border-left-width:6px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.cc.s-open{border-left-color:#22C55E}.cc.s-free{border-left-color:#F59E0B}.cc.s-closed{border-left-color:#1E1B4B}
+.cc.s-danger{border-left-color:#DC2626;border-color:#FCA5A5}.cc.s-off{border-left-color:#CBD5E1;background:#F8FAFC}
+.cc-main{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%}
+.cc-ic{position:relative;width:40px;height:40px;border-radius:12px;background:#F1F5F9;display:flex;align-items:center;justify-content:center;flex:none}
+.cc-ic .cdot{position:absolute;right:-2px;bottom:-2px;margin:0;width:11px;height:11px;border:2px solid #fff}
+.cc-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.cc-txt b{font-size:16px;color:#1E1B4B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc-bat{font-weight:600;color:#64748B;font-size:12px}.cc-bat.low{color:#DC2626}
+.cc-st{font-size:13px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc.s-closed .cc-st{color:#1E1B4B;font-weight:600}.cc.s-free .cc-st{color:#B45309;font-weight:600}
+.cc-warn{font-size:12px;color:#B91C1C;font-weight:600}
+.cc-time{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.cc-time b{font-size:16px;color:#1E1B4B}.cc-time small{font-size:11px;color:#94A3B8}
+.cc-act{display:flex;gap:8px}
+.cc-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border-radius:12px;border:0;background:#EEF2FF;color:#3730A3;font:700 14px/1 inherit;cursor:pointer}
+.cc-btn.on{background:#1E1B4B;color:#fff}

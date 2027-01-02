@@ -1337,6 +1337,34 @@ function pickSub(d) {
   if (at && Date.now() - at < 4 * 60000 && !n.off && !n.home && !n.blk && (n.l || n.p)) return state + ' · sedang buka ' + (n.l || n.p);
   return state;
 }
+// Home "Semua peranti": one short card per device so the whole family fits on a screen; the full card stays
+// on the device's own page (tap the card).
+function compactCard(d) {
+  const { st, seen, locked } = devState(d), [k, i] = cardState(d);
+  const ws = devState(d);
+  const warn = ws.webOff ? 'Penapis web OFF' : st.protected === false && !guardOff(d) ? missingShort(st) : st.battOk === false ? 'Penjimat bateri aktif' : '';
+  const used = usedOf(st);
+  return `<div class="cc s-${k}">
+    <button class="cc-main" data-kid="${d.id}" aria-label="${esc(d.name)}: ${esc(pickSub(d))}">
+      <span class="cc-ic">${ico(isPC(d) ? 'pc' : 'phone', '#334155', 22)}${connDot(d)}</span>
+      <span class="cc-txt"><b>${esc(d.name)}${st.battery != null ? ` <small class="cc-bat${st.battery <= 15 ? ' low' : ''}">${st.battery}%</small>` : ''}</b>
+        <small class="cc-st">${ST_ICON[i] || ''} ${esc(pickSub(d))}</small>
+        ${warn ? `<small class="cc-warn">● ${esc(warn)}</small>` : ''}</span>
+      <span class="cc-time"><b>${seen ? fmt(used) : '–'}</b><small>hari ini</small></span>
+    </button>
+    ${askBox(d)}
+    ${seen ? `<div class="cc-act">${locked
+      ? `<button class="cc-btn on" data-qmodal="unlock" data-id="${d.id}">${ico('unlock', '#fff', 16)}Buka kunci</button>`
+      : `<button class="cc-btn" data-qmodal="lock" data-id="${d.id}">${ico('lock', '#3730A3', 16)}Kunci</button>`}
+      <button class="cc-btn" data-qmodal="today" data-id="${d.id}">${ico('time', '#3730A3', 16)}Bonus</button></div>` : ''}
+  </div>`;
+}
+// Active first: in use now, then reachable, then quiet for a while, then offline (most recently seen first).
+function activeOrder(list) {
+  const rank = (d) => { const n = d.status?.now, at = n?.at?.toMillis ? n.at.toMillis() : 0, [c] = conn(d);
+    return c === 'on' ? (at && Date.now() - at < 4 * 60000 && !n.off ? 0 : 1) : c === 'late' ? 2 : 3; };
+  return [...list].sort((a, b) => rank(a) - rank(b) || (devState(b).seen || 0) - (devState(a).seen || 0));
+}
 function home() {
   const all = S.devices, iph = S.iphones || [];
   if (S.pick === undefined) { try { S.pick = localStorage.getItem('pk_pick') || 'all'; } catch { S.pick = 'all'; } }
@@ -1360,7 +1388,7 @@ function home() {
     ${S.pickOpen && all.length ? `<div class="pk-list" role="listbox" aria-label="Pilih anak">
       ${opt('all', String(all.length + iph.length), 'Semua peranti', (all.length + iph.length) + ' peranti', !cur)}
       ${iph.length ? '<span class="pk-grp">ANDROID &amp; PC</span>' : ''}
-      ${all.map((d) => opt(d.id, esc((d.name || '?')[0].toUpperCase()), connDot(d) + esc(d.name) + bat(d), esc(pickSub(d)), cur === d)).join('')}
+      ${activeOrder(all).map((d) => opt(d.id, esc((d.name || '?')[0].toUpperCase()), connDot(d) + esc(d.name) + bat(d), esc(pickSub(d)), cur === d)).join('')}
       ${[['IPHONE', iph.filter((p) => !isTv(p))], ['TV', iph.filter(isTv)]].map(([g, list]) => list.length ? `<span class="pk-grp">${g}</span>${list.map((p) => `<button class="pk-opt" data-ios="${p.id}"><span class="av">${esc((p.name || '?')[0].toUpperCase())}</span><span class="grow"><b>${esc(p.name || devWord(p))}</b><small>${esc(iosOff(p) ? 'Dikunci' : iosBonus(p) ? 'Bonus hingga ' + jam(p.bonusUntil) : 'Ikut peraturan')}</small></span>${ico('chev', '#8B84A8', 18)}</button>`).join('')}` : '').join('')}</div>` : ''}
     ${ds.length ? `<div class="stats"><div><b>${ok}</b><span>Dilindungi</span></div><div><b>${warn}</b><span>Perlu perhatian</span></div><div><b>${fmt(cur ? total : Math.round(total / Math.max(1, ds.filter((x) => x.status).length)))}</b><span>${cur ? 'Masa skrin hari ini' : 'Purata masa skrin setiap peranti'}</span></div></div>` : ''}
   </div>
@@ -1369,7 +1397,7 @@ function home() {
     ${trackCard()}
     ${installCard()}
     ${ds.length ? '' : `<div class="empty" style="align-items:stretch;text-align:left;gap:14px">${stepHead(3, 'Pasang di peranti anak', '')}<b style="font-size:19px">Pasang PerisaiKids di peranti anak</b>${installSteps()}</div>`}
-    ${ds.map((d, i) => {
+    ${!cur ? activeOrder(ds).map(compactCard).join('') : ds.map((d, i) => {
       const { st, seen } = devState(d);
       const lim = st.limitMin || 0, used = st.usedMin || 0;
       const [rc, rt] = ringColors(d);
