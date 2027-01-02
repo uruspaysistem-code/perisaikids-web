@@ -1182,10 +1182,67 @@ async function checkInvites() {
       delete left[code]; changed = true; joined = v.name || p.data().model || 'Peranti anak';
     }
     if (changed) await updateDoc(doc(db, 'families', S.user.uid), { invites: left });
-    if (joined) { if (S.modal === 'invite') S.modal = null; toast(`${joined} disambung ✓`); render(); }
+    if (joined) { if (S.modal === 'invite') S.invJoined = joined; toast(`✅ ${joined} sudah bersambung`); render(); }
   } finally { invBusy = false; }
 }
 setInterval(() => { if (document.visibilityState === 'visible') checkInvites(); }, 15000);
+// While the Tambah peranti sheet is open: look every 3 seconds, and keep the countdown and code fresh.
+setInterval(() => { if (S.modal === 'invite' && document.visibilityState === 'visible') { checkInvites(); if (!liveInvite()) ensureInvite(); } }, 3000);
+setInterval(() => { if (S.modal === 'invite' && !S.invJoined) render(); }, 30000);
+
+// ---- Tambah peranti: scan a QR code, tap a link, or sign in with the parent's email on the child's phone.
+const PAIR_URL = (c) => `https://perisaikids.ktlabs.my/p/?c=${c}`;
+const liveInvite = () => Object.entries(S.family?.invites || {}).filter(([, v]) => (v.exp || 0) > Date.now() + 60000).sort((a, b) => b[1].at - a[1].at)[0];
+// A code is made as soon as the sheet opens (30 minutes, a new one after that): nothing to fill in first.
+async function ensureInvite() {
+  if (S.invMaking || liveInvite() || !S.user) return;
+  S.invMaking = true;
+  try {
+    const inv = { ...(S.family?.invites || {}) };
+    for (const k of Object.keys(inv)) if ((inv[k].exp || 0) + 24 * 3600000 < Date.now()) delete inv[k];
+    const a = new Uint32Array(1); crypto.getRandomValues(a);
+    const code = String(100000 + (a[0] % 900000));
+    inv[code] = { name: '', at: Date.now(), exp: Date.now() + 30 * 60000 };
+    await updateDoc(doc(db, 'families', S.user.uid), { invites: inv });
+    S.family = { ...S.family, invites: inv };
+  } catch (e) { toast(errMsg(e)); }
+  S.invMaking = false;
+  if (S.modal === 'invite') render();
+}
+function qrSvg(text) {
+  try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true, alt: 'Kod QR PerisaiKids' }); } catch { return ''; }
+}
+function addSheet() {
+  const iv = liveInvite();
+  if (!iv) setTimeout(ensureInvite, 0);
+  const tab = S.addTab || 'qr', code = iv?.[0] || '', url = code ? PAIR_URL(code) : '';
+  const left = iv ? Math.max(1, Math.round((iv[1].exp - Date.now()) / 60000)) : 0;
+  const codeBox = `<div class="add-code"><span>Kod</span><b>${code ? code.slice(0, 3) + ' ' + code.slice(3) : '••• •••'}</b></div>`;
+  const status = S.invJoined
+    ? `<div class="add-ok" role="status">✅ <b>${esc(S.invJoined)}</b> sudah bersambung</div><button class="cta" data-addmore>Tambah peranti lain</button>`
+    : code ? `<div class="add-wait" role="status"><span class="add-dot"></span>Menunggu telefon anak…</div>` : '';
+  const tabs = [['qr', 'Imbas QR'], ['link', 'Hantar pautan'], ['email', 'Emel penjaga']];
+  const seg = `<div class="add-tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-addtab="${k}">${l}</button>`).join('')}</div>`;
+  let body = '';
+  if (tab === 'qr') body = `
+    <div class="add-qr">${code ? qrSvg(url) || codeBox : '<div class="spin"></div>'}</div>
+    ${codeBox}<small class="add-exp">${code ? `Sah ${left} minit · kod baharu dijana automatik` : 'Menjana kod…'}</small>
+    ${status}
+    <ol class="add-steps"><li>Pasang <b>PerisaiKids</b> di telefon anak dari Play Store.</li><li>Buka app, kemudian tekan <b>Imbas kod QR</b>.</li><li>Halakan kamera ke kod QR ini. Telefon bersambung sendiri.</li></ol>`;
+  if (tab === 'link') body = `
+    <p class="add-p">Untuk telefon yang <b>jauh dari anda</b>. Hantar pautan ini. Bila dibuka di telefon anak, PerisaiKids dipasang (jika belum) dan kod diisi sendiri.</p>
+    <a class="cta add-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Sambung telefon ini ke PerisaiKids:\n${url}\n\nAtau buka app PerisaiKids, tekan "Ada kod 6 digit?" dan masukkan kod ${code}.`)}"${code ? '' : ' aria-disabled="true"'}>Hantar melalui WhatsApp</a>
+    <button class="cta add-alt" data-copylink="${url}">Salin pautan</button>
+    ${codeBox}<small class="add-exp">${code ? `Sah ${left} minit` : 'Menjana kod…'}</small>
+    ${status}
+    <small class="add-note">Telefon akan muncul dalam senarai peranti bila dashboard ini dibuka.</small>`;
+  if (tab === 'email') body = `
+    <p class="add-p">Kalau telefon anak ada dengan anda, boleh juga log masuk dengan akaun penjaga.</p>
+    <ol class="add-steps"><li>Pasang <b>PerisaiKids</b> di telefon anak dari Play Store.</li><li>Buka app. Di bahagian <b>Log masuk akaun penjaga</b>, masukkan emel${S.user?.email ? ` <b>${esc(S.user.email)}</b>` : ''} dan kata laluan akaun ini.</li><li>Tekan <b>Sambung</b>. Telefon muncul di sini.</li></ol>
+    <a class="cta add-alt" href="/pasang/?ok=1" target="_blank" rel="noopener">Buka panduan pasang</a>
+    <button class="link" data-modal="pair">PC Windows atau peranti yang memaparkan kod? Masukkan kod di sini</button>`;
+  return `<h2>Tambah peranti</h2>${seg}${body}`;
+}
 
 async function pairDevice(code, name) {
   const pref = doc(db, 'pairings', code);
@@ -1776,7 +1833,8 @@ function modalView() {
   if (m === 'ios-install') inner = `<h2>Pasang di iPhone</h2><ol style="margin:0;padding-left:20px;color:#475569;font-size:15px;line-height:1.8">
     <li>Buka halaman ini dalam <b>Safari</b>.</li><li>Tekan butang <b>Share</b> (kotak dengan anak panah ke atas).</li><li>Pilih <b>Add to Home Screen</b>, kemudian <b>Add</b>.</li></ol>`;
   if (m === 'pay') inner = `<h2>${acct().status === 'approved' ? 'Perbaharui langganan' : 'Langganan tahunan'}</h2>${payCard()}`;
-  if (m === 'invite') {
+  if (m === 'invite') inner = addSheet();
+  if (m === 'invite-old') {
     const iv = Object.entries(S.family?.invites || {}).filter(([, v]) => (v.exp || 0) > Date.now()).sort((a, b) => b[1].at - a[1].at)[0];
     inner = iv ? `<h2>Kod untuk peranti jauh</h2>
     <div style="text-align:center;font-size:44px;font-weight:800;letter-spacing:10px;color:#3730A3;background:#EEF2FF;border-radius:16px;padding:16px 0">${iv[0]}</div>
@@ -2356,9 +2414,12 @@ document.addEventListener('click', async (e) => {
   }
   if (d.go === 'pin') { S.tab = 'pin'; return render(); }
   if (d.lockkind) { S.lockKind = d.lockkind; return render(); }
-  if (d.modal) { S.lockKind = null; if (d.modal === 'today' || d.modal === 'extraall') S.wv = null; if (d.modal === 'week') S.wk = null; if (d.modal === 'limitsall') S.wkAll = null; S.modal = d.modal; render(); if (d.modal !== 'lockall') setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
+  if (d.modal) { S.lockKind = null; if (d.modal === 'invite') { S.invJoined = null; S.addTab = S.addTab || 'qr'; } if (d.modal === 'today' || d.modal === 'extraall') S.wv = null; if (d.modal === 'week') S.wk = null; if (d.modal === 'limitsall') S.wkAll = null; S.modal = d.modal; render(); if (d.modal !== 'lockall') setTimeout(() => document.querySelector('.sheet input')?.focus(), 50); return; }
   if (d.act) { S.actKid = d.act; return render(); }
   if (d.sel) { const ids = selected().map((x) => x.id); S.sel = ids.includes(d.sel) ? ids.filter((x) => x !== d.sel) : [...ids, d.sel]; saveSel(); return render(); }
+  if (d.addtab) { S.addTab = d.addtab; return render(); }
+  if ('copylink' in d) { if (!d.copylink) return; try { await navigator.clipboard.writeText(d.copylink); toast('Pautan disalin'); } catch { toast(d.copylink); } return; }
+  if ('addmore' in d) { S.invJoined = null; return render(); }
   if ('trackclose' in d) { S.track = null; saveTrack(); return render(); }
   if ('trackretry' in d) {
     const t = S.track, left = t ? t.ids.filter((id) => { const x = S.devices.find((y) => y.id === id); return x && trackState(x, t.since) !== 'ok'; }) : [];
